@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBERFALL — Style Studio</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #08070d;
+    --panel: #12101d;
+    --panel2: #0c0a14;
+    --edge: #2e2746;
+    --edge2: #5b4f86;
+    --text: #f2eeff;
+    --muted: #9a90b8;
+    --gold: #ffd166;
+    --cyan: #7ee8fa;
+    --purple: #c8b6ff;
+    --green: #7ee88a;
+    --red: #ff6b7a;
+    --input: #0b0912;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background:
+      radial-gradient(90% 55% at 78% 0%, rgba(72, 48, 140, .22), transparent 65%),
+      radial-gradient(70% 50% at 10% 100%, rgba(20, 90, 110, .12), transparent 70%),
+      var(--bg);
+    font-size: 13px;
+  }
+  a { color: var(--cyan); }
+  header.top {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 14px 22px; border-bottom: 1px solid var(--edge);
+    background: rgba(10, 8, 16, .88); position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; min-width: 250px; }
+  .brand h1 { font-size: 20px; letter-spacing: .12em; margin: 0; color: var(--gold); }
+  .brand span { font-size: 10px; color: var(--muted); letter-spacing: .14em; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+  button, .button {
+    background: #19142a; color: var(--text); border: 1px solid var(--edge2);
+    padding: 7px 11px; font: inherit; font-size: 11px; letter-spacing: .06em;
+    cursor: pointer; border-radius: 2px; text-decoration: none; display: inline-block;
+  }
+  button:hover, .button:hover { border-color: var(--gold); color: var(--gold); }
+  button.primary { background: #2a213f; border-color: var(--gold); color: var(--gold); }
+  button.danger:hover { border-color: var(--red); color: var(--red); }
+  button.small { padding: 4px 7px; font-size: 10px; }
+  #dirty { color: var(--muted); font-size: 10px; letter-spacing: .08em; }
+  #dirty.on { color: var(--gold); }
+  main.layout {
+    display: grid; grid-template-columns: 185px minmax(0, 1fr) minmax(300px, 370px);
+    gap: 18px; padding: 18px 22px 60px; max-width: 1600px; margin: 0 auto;
+    align-items: start;
+  }
+  nav.tabs { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 6px; }
+  nav.tabs button {
+    text-align: left; padding: 9px 11px; border-color: transparent; background: transparent;
+    color: var(--muted); font-size: 11px; letter-spacing: .08em;
+  }
+  nav.tabs button.active { color: var(--gold); border-color: var(--edge2); background: #171226; }
+  nav.tabs button:hover { color: var(--text); }
+  #panel { min-width: 0; }
+  .section-title { font-size: 11px; color: var(--cyan); letter-spacing: .16em; margin: 0 0 10px; }
+  .card {
+    background: linear-gradient(180deg, rgba(22, 18, 38, .92), rgba(11, 9, 18, .92));
+    border: 1px solid var(--edge); padding: 14px; margin-bottom: 14px;
+  }
+  .card h3 { margin: 0 0 4px; font-size: 13px; color: var(--gold); letter-spacing: .08em; }
+  .card p.hint { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; }
+  .grid.tight { gap: 8px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--muted); font-size: 10px; letter-spacing: .05em; }
+  input, select, textarea {
+    width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--edge);
+    padding: 7px 8px; font: inherit; font-size: 12px; border-radius: 2px;
+  }
+  select {
+    appearance: none; -webkit-appearance: none; color-scheme: dark;
+    padding-right: 28px; cursor: pointer;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 16px) center, calc(100% - 11px) center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  select option { background: var(--panel); color: var(--text); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+  input[type=color] { height: 32px; padding: 2px; cursor: pointer; }
+  input[type=range] { padding: 0; accent-color: var(--gold); }
+  input[type=checkbox] { width: auto; accent-color: var(--gold); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > .grow { flex: 1; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+  .swatches label { display: flex; align-items: center; gap: 6px; font-size: 9px; color: var(--muted); }
+  .swatches input[type=color] { width: 34px; height: 26px; }
+  .spell { border: 1px solid var(--edge); padding: 10px; margin-bottom: 10px; background: rgba(10, 8, 16, .45); }
+  .spell-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .spell-head b { color: var(--gold); font-size: 12px; letter-spacing: .08em; }
+  .spell-head .key { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--edge2); color: var(--cyan); font-size: 10px; }
+  .spell-head button { margin-left: auto; }
+  .enemy { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid rgba(91, 79, 134, .25); }
+  .enemy:first-of-type { border-top: 0; }
+  .enemy-name { color: var(--gold); font-size: 11px; padding-top: 6px; }
+  .wave { border: 1px solid var(--edge); padding: 10px; margin-bottom: 10px; }
+  .wave-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .wave-head b { color: var(--gold); }
+  .counts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .counts label { font-size: 9px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  .counts input { padding: 5px; font-size: 11px; }
+  .event-row { display: grid; grid-template-columns: 112px minmax(120px, 1fr) minmax(100px, .8fr) 68px 42px; gap: 8px; align-items: end; padding: 7px 0; border-top: 1px solid rgba(91, 79, 134, .2); }
+  .event-row:first-of-type { border-top: 0; }
+  .event-row .name { color: var(--text); font-size: 11px; padding-bottom: 8px; }
+  .upgrades { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
+  .upgrades label { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 10px; line-height: 1.35; padding: 6px; border: 1px solid var(--edge); background: var(--panel2); }
+  .upgrades b { color: var(--text); display: block; font-size: 10px; }
+  aside.preview { position: sticky; top: 78px; }
+  .preview-box { border: 1px solid var(--edge); background: var(--panel2); padding: 10px; margin-bottom: 12px; }
+  .preview-box h3 { margin: 0 0 8px; font-size: 10px; color: var(--muted); letter-spacing: .12em; }
+  .preview-box canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #07060d; border: 1px solid #1d1830; }
+  .preview-meta { font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .preview-meta b { color: var(--cyan); }
+  textarea#json { min-height: 330px; font-size: 11px; line-height: 1.45; }
+  .toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px);
+    background: #1b1530; border: 1px solid var(--gold); color: var(--gold);
+    padding: 9px 14px; font-size: 11px; opacity: 0; pointer-events: none;
+    transition: .18s; z-index: 50; max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .note { color: var(--muted); font-size: 10px; line-height: 1.5; }
+  .mini-title { color: var(--muted); font-size: 9px; letter-spacing: .14em; margin: 12px 0 6px; }
+  @media (max-width: 1180px) {
+    main.layout { grid-template-columns: 150px minmax(0, 1fr); }
+    aside.preview { grid-column: 1 / -1; position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  }
+  @media (max-width: 760px) {
+    main.layout { grid-template-columns: 1fr; padding: 12px; }
+    nav.tabs { position: static; flex-direction: row; overflow-x: auto; }
+    nav.tabs button { white-space: nowrap; }
+    aside.preview { grid-template-columns: 1fr; }
+    .event-row { grid-template-columns: 1fr; }
+    .enemy { grid-template-columns: 1fr; }
+    .toolbar { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>EMBERFALL</h1>
+    <span>STYLE STUDIO · v1.1</span>
+  </div>
+  <div class="toolbar">
+    <span id="dirty">SIN CAMBIOS</span>
+    <button data-action="save">GUARDAR</button>
+    <button class="primary" data-action="save-play">GUARDAR Y JUGAR</button>
+    <a class="button" href="emberfall.html" target="_blank" rel="noopener">JUGAR SIN CAMBIOS</a>
+    <button data-action="export">EXPORTAR</button>
+    <button data-action="import">IMPORTAR</button>
+  </div>
+</header>
+
+<main class="layout">
+  <nav class="tabs" id="tabs"></nav>
+  <section id="panel"></section>
+  <aside class="preview">
+    <div class="preview-box">
+      <h3>PERSONAJE</h3>
+      <canvas id="heroPreview" width="300" height="220"></canvas>
+      <div class="preview-meta" id="heroMeta"></div>
+    </div>
+    <div class="preview-box">
+      <h3>EFECTO / ANIMACIÓN</h3>
+      <canvas id="fxPreview" width="320" height="200"></canvas>
+      <div class="preview-meta" id="fxMeta"></div>
+    </div>
+    <div class="preview-box">
+      <h3>CÓMO FUNCIONA</h3>
+      <div class="note">
+        Edita, guarda y abre el juego. El estilo se guarda en este navegador
+        (<code>localStorage</code>) y se aplica al arrancar. Exporta el JSON para
+        compartir el estilo con otra persona o llevarlo a otro equipo.
+      </div>
+    </div>
+  </aside>
+</main>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<div class="toast" id="toast"></div>
+<script type="module" src="./src/studio.js"></script>
+</body>
+</html>

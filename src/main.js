@@ -4,8 +4,25 @@ import {
   createFrame, clearFrame, createFx, composite, painterFor, backdrop, posed, READY,
   PAL, hex, mix, clamp, lerp, dist, TAU,
 } from "../vendor/pixelfx/core/index.js";
-import { FX, ENEMY_TYPES, WAVES, SPELLS, UPGRADES } from "./data.js";
+import { FX, ENEMY_TYPES, WAVES, SPELLS, UPGRADES, applyStyleToContent } from "./data.js";
+import { loadStyle, buildHeroTint } from "./style.js";
+import { PALETTES, getVisual } from "./fx-registry.js";
 import { Sound } from "./audio.js";
+
+// The Style Studio writes this to localStorage; the game reads it once at boot.
+const STYLE = loadStyle();
+applyStyleToContent(STYLE);
+const BOLT = {
+  ...STYLE.bolt,
+  mod: getVisual(STYLE.bolt.visual).mod,
+  palette: PALETTES[STYLE.bolt.palette] ?? PALETTES.arcane,
+};
+const EVENT = Object.fromEntries(
+  Object.entries(STYLE.events).map(([key, e]) => {
+    const v = getVisual(e.visual);
+    return [key, { ...e, mod: v.mod, visualLabel: v.label, palette: PALETTES[e.palette] ?? PALETTES.fire }];
+  }),
+);
 
 // ------------------------------------------------------------------ constants
 const W = 480, H = 270, GY = 228;
@@ -21,9 +38,9 @@ const FONT_MINI = "mini", FONT_BIG = "big";
 
 // The two floor sigils are shrines: stand still on one once per wave.
 const SHRINES = [
-  { id: "mana", x: 118, label: "MANA", hint: "STAND STILL", color: C.cyan, amount: 50, time: 0.55 },
-  { id: "heal", x: 362, label: "HEAL", hint: "STAND STILL", color: C.green, amount: 30, time: 0.7 },
-];
+  { id: "mana", x: 118, label: "MANA", hint: "STAND STILL", color: C.cyan, ...STYLE.shrines.mana },
+  { id: "heal", x: 362, label: "HEAL", hint: "STAND STILL", color: C.green, ...STYLE.shrines.heal },
+].filter((s) => s.enabled);
 
 const rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -44,7 +61,7 @@ canvas.height = H;
 
 const world = createFrame(W, H);
 const img = ctx.createImageData(W, H);
-const sound = new Sound();
+const sound = new Sound(STYLE.audio.volume);
 
 let viewScale = 3;
 function resize() {
@@ -172,18 +189,7 @@ function wrap(str, cols) {
 // ------------------------------------------------------------------ hero
 // Palette remap. The rig stores colors unsigned; hex() returns the same bits signed, so keys are
 // normalised with >>> 0 or every lookup misses.
-const HERO_TINT = new Map([
-  ["#0e0c14", "#08070f"],
-  ["#e4e6ec", "#e8f2ff"],
-  ["#b6b9c3", "#aac6e8"],
-  ["#868995", "#7496bd"],
-  ["#5c5e6a", "#4b6a8f"],
-  ["#6e707c", "#5b7ca4"],
-  ["#4b4d58", "#3d5878"],
-  ["#34353f", "#2a3e56"],
-  ["#2a2b33", "#1b2838"],
-  ["#f53cd1", "#ffd166"],
-].map(([a, b]) => [hex(a) >>> 0, hex(b) >>> 0]));
+const HERO_TINT = buildHeroTint(STYLE.player.palette);
 // ordered alpha threshold: 1 = fully visible, 0 = fully invisible
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 function drawHero(f, x, y, flip, pose, alpha = 1, tint = null) {
@@ -279,8 +285,8 @@ function setupAmbient() {
   AMBIENT.length = 0;
   AMBIENT.push({ inst: createFx(FX.brazier, { x: 26, y: GY + 8, seed: 3 }) });
   AMBIENT.push({ inst: createFx(FX.brazier, { x: W - 26, y: GY + 8, seed: 8 }) });
-  AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 118, y: GY + 1, seed: 2, palette: PAL.arcane, light: 0.6 }) });
-  AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 362, y: GY + 1, seed: 6, palette: PAL.ice, light: 0.6 }) });
+  if (STYLE.shrines.mana.enabled) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 118, y: GY + 1, seed: 2, palette: PAL.arcane, light: 0.6 }) });
+  if (STYLE.shrines.heal.enabled) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 362, y: GY + 1, seed: 6, palette: PAL.ice, light: 0.6 }) });
 }
 setupAmbient();
 function updateAmbient(dt) {
@@ -309,10 +315,13 @@ try { G.high = +(localStorage.getItem("emberfall.high") || 0) || 0; } catch { G.
 function makePlayer() {
   return {
     x: W / 2, y: GY, vx: 0, vy: 0, grounded: true, airJumps: 1, walkPhase: 0, ghostT: 0,
-    hp: 100, maxHp: 100, mana: 100, maxMana: 100, regen: 8,
-    speed: 136, damage: 1, cdMul: 1, bolts: 1, vamp: 0, crit: 0.12,
-    burn: 1, frostR: 1, frostDur: 1.8, chainJumps: 2,
-    dashCd: 0.9, dashCdT: 0, dashT: 0, dashDir: 1,
+    hp: STYLE.player.hp, maxHp: STYLE.player.hp,
+    mana: STYLE.player.mana, maxMana: STYLE.player.mana, regen: STYLE.player.regen,
+    speed: STYLE.player.speed, damage: STYLE.player.damage, cdMul: 1,
+    bolts: 1, vamp: 0, crit: STYLE.player.crit,
+    burn: 1, frostR: 1, frostDur: STYLE.spells.frost.freeze,
+    chainJumps: STYLE.spells.chain.jumps,
+    dashCd: STYLE.player.dashCd, dashCdT: 0, dashT: 0, dashDir: 1,
     invuln: 0, hurtT: 0, castT: 0, boltCd: 0, facing: 1, pose: POSES.idle[0],
     cds: {}, dead: false, deathT: 0, afterimages: [],
   };
@@ -336,6 +345,12 @@ function spawnFx(mod, opts, o = {}) {
   const e = { inst, age: 0, cut: o.cut ?? null, stopped: false, under: !!o.under, follow: !!o.follow };
   G.fx.push(e);
   return inst;
+}
+function eventFx(key, x, y, extra = {}, o = {}) {
+  const e = EVENT[key] ?? EVENT.hit;
+  return spawnFx(e.mod, {
+    x, y, palette: e.palette, light: e.light, seed: rnd(1, 99), ...extra,
+  }, { cut: o.cut ?? 0.8, under: !!o.under, follow: !!o.follow });
 }
 function updateFx(dt) {
   for (let i = G.fx.length - 1; i >= 0; i--) {
@@ -396,7 +411,7 @@ function makeEnemy(type, x, y, opts = {}) {
     e.aura = createFx(FX.eclipse, { x, y: GY - 52, seed: 9, palette: PAL.shadow, light: 0.7 });
     e.invuln = 1.6;
     G.boss = e;
-    spawnFx(FX.portal, { x, y: GY, seed: 7, palette: PAL.arcane }, { cut: 2.2, under: true });
+    eventFx("portal", x, GY, { seed: 7 }, { cut: 2.2, under: true });
     shake(8); flash(0.35, C.purple); sound.play("boss");
   } else {
     e.inst = createFx(def.mod, instOpts);
@@ -421,7 +436,7 @@ function updateWarnings(dt) {
     w.t -= dt;
     if (w.t <= 0) {
       const e = spawnAtEdge(w.type, w.side);
-      spawnFx(FX.poof, { x: e.x, y: e.def.fly ? e.y + e.def.offset : GY, seed: rnd(1, 90) }, { cut: 0.9 });
+      eventFx("spawn", e.x, e.def.fly ? e.y + e.def.offset : GY, { seed: rnd(1, 90) }, { cut: 0.9 });
       G.warnings.splice(i, 1);
     }
   }
@@ -469,10 +484,10 @@ function updateEnemy(e, dt) {
         e.x += Math.sin(e.t * 1.4) * 16 * dt;
         if (e.age > 4.2 && dist(e.x, e.y, p.x, p.y - 30) > 90) {
           e.age = 0;
-          spawnFx(FX.poof, { x: e.x, y: e.y + e.def.offset, seed: rnd(1, 9) }, { cut: 0.8 });
+          eventFx("spawn", e.x, e.y + e.def.offset, { seed: rnd(1, 9) }, { cut: 0.8 });
           e.x = p.x + (Math.random() < 0.5 ? -90 : 90);
           e.x = clamp(e.x, 20, W - 20);
-          spawnFx(FX.poof, { x: e.x, y: e.y + e.def.offset, seed: rnd(1, 9) }, { cut: 0.8 });
+          eventFx("spawn", e.x, e.y + e.def.offset, { seed: rnd(1, 9) }, { cut: 0.8 });
         }
       }
     } else if (e.type === "eyeball") {
@@ -545,7 +560,7 @@ function bossAttack(b, phase2) {
     // call the swarm
     for (const side of [-1, 1]) {
       const sx = clamp(b.x + side * 80, 30, W - 30);
-      spawnFx(FX.portal, { x: sx, y: GY, seed: rnd(1, 9), palette: PAL.shadow }, { cut: 1.5 });
+      eventFx("portal", sx, GY, { seed: rnd(1, 9) }, { cut: 1.5 });
       after(0.5, () => { if (!G.bossDown) makeEnemy("bat", sx, rnd(118, 160)); });
     }
     sound.play("summon");
@@ -553,7 +568,7 @@ function bossAttack(b, phase2) {
     // gaze: two telegraphed lightning strikes
     for (const off of [-46, 46]) {
       const tx = clamp(p.x + off, 24, W - 24);
-      spawnFx(FX.lightningStrike, { x: tx, y: GY, palette: PAL.volt, seed: rnd(1, 99) }, { cut: 2.4 });
+      eventFx("bossStrike", tx, GY, { seed: rnd(1, 99) }, { cut: 2.4 });
       after(0.8, () => {
         if (!G.bossDown && !G.player.dead && dist(G.player.x, G.player.y - 20, tx, GY - 20) < 46) hurtPlayer(19, tx);
       });
@@ -584,9 +599,8 @@ function hurtEnemy(e, dmg, o = {}) {
   shake(e.boss ? 2 : 1.4);
   addDamage(e.x + rnd(-4, 4), enemyCenter(e).y - 12, amount, crit ? C.gold : C.white, crit);
   const cc = enemyCenter(e);
-  spawnFx(crit ? FX.critHit : FX.hitSpark, {
-    x: cc.x + rnd(-4, 4), y: cc.y, seed: rnd(1, 99),
-    palette: o.palette ?? PAL.fire, flip: Math.random() < 0.5,
+  eventFx(crit ? "crit" : "hit", cc.x + rnd(-4, 4), cc.y, {
+    seed: rnd(1, 99), flip: Math.random() < 0.5,
   }, { cut: 0.55 });
   sound.play(crit ? "crit" : "hit");
   if (e.hp <= 0) killEnemy(e);
@@ -604,14 +618,14 @@ function killEnemy(e) {
   const p = G.player;
   if (p?.vamp) {
     p.hp = Math.min(p.maxHp, p.hp + p.vamp);
-    spawnFx(FX.collectBurst, { x: p.x, y: p.y, seed: rnd(1, 9), palette: PAL.heal }, { cut: 0.8 });
+    eventFx("heal", p.x, p.y, { seed: rnd(1, 9) }, { cut: 0.8 });
   }
   if (e.boss) {
     bossDefeated(e);
     return;
   }
-  spawnFx(FX.poof, { x: e.x, y: e.def.fly ? e.y + e.def.offset : GY, seed: rnd(1, 99) }, { cut: 1.0 });
-  spawnFx(FX.energyDisc, { x: cc.x, y: cc.y, seed: rnd(1, 99), palette: PAL.arcane, light: 0.7, size: 5 }, { cut: 0.2, under: true });
+  eventFx("death", e.x, e.def.fly ? e.y + e.def.offset : GY, { seed: rnd(1, 99) }, { cut: 1.0 });
+  eventFx("deathSpark", cc.x, cc.y, { seed: rnd(1, 99) }, { cut: 0.2, under: true });
   if (Math.random() < 0.12) dropPickup(e.x, "heart");
   else if (Math.random() < 0.12) dropPickup(e.x, "mana");
   sound.play("kill");
@@ -619,14 +633,14 @@ function killEnemy(e) {
 function bossDefeated(b) {
   G.bossDown = true;
   const cc = enemyCenter(b);
-  spawnFx(FX.nuke, { x: b.x, y: GY, seed: 5 }, { cut: 6.5 });
-  spawnFx(FX.bigExplosion, { x: cc.x, y: GY, seed: 4, palette: PAL.fire }, { cut: 2.6 });
-  spawnFx(FX.critHit, { x: cc.x, y: cc.y, seed: 4 }, { cut: 1 });
+  eventFx("bossDeath", b.x, GY, { seed: 5 }, { cut: 6.5 });
+  eventFx("bossBurst", cc.x, GY, { seed: 4 }, { cut: 2.6 });
+  eventFx("crit", cc.x, cc.y, { seed: 4 }, { cut: 1 });
   shake(14); flash(0.85, C.white); sound.play("bossdown");
   G.score += 1000;
   for (let i = G.enemies.length - 1; i >= 0; i--) {
     const e = G.enemies[i];
-    spawnFx(FX.poof, { x: e.x, y: e.def.fly ? e.y + e.def.offset : GY, seed: rnd(1, 99) }, { cut: 0.9 });
+    eventFx("death", e.x, e.def.fly ? e.y + e.def.offset : GY, { seed: rnd(1, 99) }, { cut: 0.9 });
     G.enemies.splice(i, 1);
   }
   G.timers.length = 0;
@@ -660,33 +674,35 @@ function fireBolt(aim) {
     const a = aim.angle + (i - (n - 1) / 2) * 0.075;
     const ox = p.x + Math.cos(a) * 14, oy = p.y - 27 + Math.sin(a) * 14;
     makeProjectile({
-      x: ox, y: oy, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440,
-      mod: FX.energyDisc, palette: PAL.arcane, r: 9, damage: 9 * p.damage,
-      type: "bolt", life: 1.5, fxOpts: { size: 7, teeth: 8 },
+      x: ox, y: oy, vx: Math.cos(a) * BOLT.speed, vy: Math.sin(a) * BOLT.speed,
+      mod: BOLT.mod, palette: BOLT.palette, r: BOLT.radius, damage: BOLT.damage * p.damage,
+      type: "bolt", life: 1.5, light: BOLT.light,
+      fxOpts: STYLE.bolt.visual === "energy-disc" ? { size: 7, teeth: 8 } : {},
     });
   }
-  p.boltCd = 0.2; p.castT = 0.08;
+  p.boltCd = BOLT.cooldown; p.castT = 0.08;
   sound.play("bolt");
 }
-function castFireball(aim) {
+function castFireball(aim, s) {
   const p = G.player;
   const ox = p.x + aim.dx * 16, oy = p.y - 27 + aim.dy * 16;
   makeProjectile({
-    x: ox, y: oy, vx: aim.dx * 330, vy: aim.dy * 330,
-    mod: FX.fireball, palette: PAL.fire, r: 12, damage: 34 * p.damage,
-    type: "fire", life: 3, burn: 10 * p.burn, light: 1.4,
+    x: ox, y: oy, vx: aim.dx * s.speed, vy: aim.dy * s.speed,
+    mod: s.visualMod, palette: s.palette, r: 12, damage: s.damage * p.damage,
+    type: "fire", life: 3, burn: s.burn * p.burn, light: s.light,
+    impactMod: s.impactMod, impactPalette: s.impactPalette, area: s.radius,
   });
   sound.play("fire");
   p.castT = 0.18;
 }
-function castFrost() {
+function castFrost(s) {
   const p = G.player;
-  spawnFx(FX.frostNova, { x: p.x, y: GY, palette: PAL.ice, seed: rnd(1, 99), light: 1.2 }, { cut: 2.6 });
-  const reach = 108 * p.frostR;
+  spawnFx(s.visualMod, { x: p.x, y: GY, palette: s.palette, seed: rnd(1, 99), light: s.light }, { cut: 2.6 });
+  const reach = s.radius * p.frostR;
   for (const e of [...G.enemies]) {
     const cc = enemyCenter(e);
     if (dist(cc.x, cc.y, p.x, p.y - 20) < reach + e.radius) {
-      hurtEnemy(e, 20 * p.damage, { freeze: p.frostDur, palette: PAL.ice, knock: Math.sign(e.x - p.x) * 60 });
+      hurtEnemy(e, s.damage * p.damage, { freeze: p.frostDur, palette: s.impactPalette, knock: Math.sign(e.x - p.x) * 60 });
     }
   }
   shake(4); sound.play("frost"); p.castT = 0.3;
@@ -715,27 +731,27 @@ function castChain(aim, spell) {
     after(i * 0.11, () => {
       if (e.dead || G.mode === "gameover") return;
       const cc = enemyCenter(e);
-      spawnFx(FX.lightningStrike, { x: clamp(e.x, 20, W - 20), y: GY, palette: PAL.volt, seed: rnd(1, 99) }, { cut: 2.0 });
-      spawnFx(FX.energyDisc, { x: cc.x, y: cc.y, seed: rnd(1, 9), palette: PAL.volt, light: 0.8, size: 6 }, { cut: 0.35, under: true });
-      hurtEnemy(e, 26 * p.damage, { palette: PAL.volt, knock: Math.sign(e.x - p.x) * 40 });
+      spawnFx(s.visualMod, { x: clamp(e.x, 20, W - 20), y: GY, palette: s.palette, seed: rnd(1, 99), light: s.light }, { cut: 2.0 });
+      spawnFx(s.impactMod, { x: cc.x, y: cc.y, seed: rnd(1, 9), palette: s.impactPalette, light: 0.8 }, { cut: 0.35, under: true });
+      hurtEnemy(e, s.damage * p.damage, { palette: s.impactPalette, knock: Math.sign(e.x - p.x) * 40 });
     });
   });
   p.castT = 0.25;
   shake(3); sound.play("chain");
 }
-function castMeteor(aim) {
+function castMeteor(aim, s) {
   const p = G.player;
   const x = clamp(aim.x, 28, W - 28), y = GY;
-  spawnFx(FX.magicCircle, { x, y, seed: rnd(1, 99), palette: PAL.fire, light: 0.8 }, { cut: 2.2, under: true });
-  spawnFx(FX.meteor, { x, y, seed: rnd(1, 99), palette: PAL.fire, light: 1.5 }, { cut: 4.5 });
-  after(0.62, () => {
-    spawnFx(FX.bigExplosion, { x: clamp(x, 40, W - 40), y, seed: rnd(1, 99), palette: PAL.fire }, { cut: 2.4 });
+  spawnFx(s.castMod, { x, y, seed: rnd(1, 99), palette: s.palette, light: 0.8 }, { cut: 2.2, under: true });
+  spawnFx(s.visualMod, { x, y, seed: rnd(1, 99), palette: s.palette, light: s.light }, { cut: 4.5 });
+  after(s.delay, () => {
+    spawnFx(s.impactMod, { x: clamp(x, 40, W - 40), y, seed: rnd(1, 99), palette: s.impactPalette, light: s.light }, { cut: 2.4 });
     shake(10); flash(0.35, C.ember); sound.play("meteor");
     for (const e of [...G.enemies]) {
       if (e.dead) continue;
       const cc = enemyCenter(e);
-      if (dist(cc.x, cc.y, x, y - 20) < 96 + e.radius) {
-        hurtEnemy(e, 110 * p.damage, { burn: 14 * p.burn, palette: PAL.fire, knock: Math.sign(e.x - x) * 140 });
+      if (dist(cc.x, cc.y, x, y - 20) < s.radius + e.radius) {
+        hurtEnemy(e, s.damage * p.damage, { burn: s.burn * p.burn, palette: s.impactPalette, knock: Math.sign(e.x - x) * 140 });
       }
     }
   });
@@ -746,8 +762,9 @@ function fireEnemyOrb(x, y, tx, ty, speed, damage, palette, forcedAngle) {
   const a = forcedAngle ?? Math.atan2(ty - y, tx - x);
   makeProjectile({
     x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-    mod: FX.energyDisc, palette, r: 8, damage, type: "orb", hostile: true,
-    life: 5, fxOpts: { size: 6, teeth: 7, speed: 140 },
+    mod: EVENT.enemyOrb.mod, palette: palette ?? EVENT.enemyOrb.palette,
+    light: EVENT.enemyOrb.light, r: 8, damage, type: "orb", hostile: true,
+    life: 5, fxOpts: STYLE.events.enemyOrb.visual === "energy-disc" ? { size: 6, teeth: 7, speed: 140 } : {},
   });
   sound.play("enemyshot");
 }
@@ -765,8 +782,7 @@ function updateShrines(dt) {
     st.stand += dt;
     if (st.stand < s.time) continue;
     st.used = true; st.stand = 0;
-    const pal = s.id === "mana" ? PAL.water : PAL.heal;
-    spawnFx(FX.collectBurst, { x: s.x, y: GY, seed: rnd(1, 99), palette: pal }, { cut: 0.9, under: true });
+    eventFx("shrine", s.x, GY, { seed: rnd(1, 99) }, { cut: 0.9, under: true });
     if (s.id === "mana") {
       p.mana = Math.min(p.maxMana, p.mana + s.amount);
       addDamage(s.x, GY - 62, s.amount, C.cyan, true, "+");
@@ -803,18 +819,18 @@ function updateProjectiles(dt) {
         const cc = enemyCenter(e);
         if (dist(pr.x, pr.y, cc.x, cc.y) < pr.r + e.radius) {
           if (pr.type === "fire") {
-            spawnFx(FX.smallExplosion, { x: pr.x, y: Math.min(GY, pr.y + 20), seed: rnd(1, 99), palette: PAL.fire }, { cut: 1.2 });
+            spawnFx(pr.impactMod ?? FX.smallExplosion, { x: pr.x, y: Math.min(GY, pr.y + 20), seed: rnd(1, 99), palette: pr.impactPalette ?? PAL.fire }, { cut: 1.2 });
             shake(3);
             for (const e2 of [...G.enemies]) {
               if (e2.dead) continue;
               const c2 = enemyCenter(e2);
-              if (dist(c2.x, c2.y, pr.x, pr.y) < 44 + e2.radius) {
-                hurtEnemy(e2, e2 === e ? pr.damage : pr.damage * 0.5, { burn: pr.burn, palette: PAL.fire, knock: Math.sign(e2.x - pr.x) * 70 });
+              if (dist(c2.x, c2.y, pr.x, pr.y) < (pr.area ?? 44) + e2.radius) {
+                hurtEnemy(e2, e2 === e ? pr.damage : pr.damage * 0.5, { burn: pr.burn, palette: pr.impactPalette ?? PAL.fire, knock: Math.sign(e2.x - pr.x) * 70 });
               }
             }
             sound.play("explode");
           } else {
-            hurtEnemy(e, pr.damage, { palette: PAL.arcane, knock: Math.sign(pr.vx) * 26 });
+            hurtEnemy(e, pr.damage, { palette: pr.palette ?? PAL.arcane, knock: Math.sign(pr.vx) * 26 });
           }
           hit = true;
           break;
@@ -871,16 +887,16 @@ function updatePlayer(dt) {
   if (G.pressed.has("Space")) {
     if (p.grounded) {
       p.vy = -338; p.grounded = false; p.airJumps = 1; sound.play("jump");
-      spawnFx(FX.poof, { x: p.x, y: GY, seed: rnd(1, 9) }, { cut: 0.4, under: true });
+      eventFx("spawn", p.x, GY, { seed: rnd(1, 9) }, { cut: 0.4, under: true });
     } else if (p.airJumps > 0) {
       p.vy = -300; p.airJumps--; sound.play("jump");
-      spawnFx(FX.blinkIn, { x: p.x, y: p.y, seed: rnd(1, 9), palette: PAL.arcane }, { cut: 0.35 });
+      eventFx("dashIn", p.x, p.y, { seed: rnd(1, 9) }, { cut: 0.35 });
     }
   }
   if ((G.pressed.has("ShiftLeft") || G.pressed.has("ShiftRight")) && p.dashCdT <= 0) {
     const dir = (G.keys.has("KeyA") || G.keys.has("ArrowLeft")) ? -1 : (G.keys.has("KeyD") || G.keys.has("ArrowRight")) ? 1 : p.facing;
     p.dashT = 0.16; p.dashDir = dir; p.dashCdT = p.dashCd; p.invuln = Math.max(p.invuln, 0.28); p.ghostT = 0;
-    spawnFx(FX.blinkOut, { x: p.x, y: p.y, seed: rnd(1, 9), palette: PAL.arcane }, { cut: 0.3 });
+    eventFx("dashOut", p.x, p.y, { seed: rnd(1, 9) }, { cut: 0.3 });
     p.afterimages.push({ x: p.x, y: p.y, pose: p.pose, age: 0 });
     sound.play("dash");
   }
@@ -894,7 +910,7 @@ function updatePlayer(dt) {
       p.ghostT = 0.036;
     }
     if (p.dashT <= 0) {
-      spawnFx(FX.blinkIn, { x: p.x, y: p.y, seed: rnd(1, 9), palette: PAL.arcane }, { cut: 0.3 });
+      eventFx("dashIn", p.x, p.y, { seed: rnd(1, 9) }, { cut: 0.3 });
       p.invuln = Math.max(p.invuln, 0.16);
     }
   } else {
@@ -911,7 +927,7 @@ function updatePlayer(dt) {
     p.y += p.vy * dt;
     if (p.y >= GY) {
       p.y = GY; p.vy = 0; p.grounded = true; p.airJumps = 1;
-      spawnFx(FX.poof, { x: p.x, y: GY, seed: rnd(1, 9) }, { cut: 0.35, under: true });
+      eventFx("spawn", p.x, GY, { seed: rnd(1, 9) }, { cut: 0.35, under: true });
     }
   } else p.y = GY;
 
@@ -946,10 +962,10 @@ function castSpell(id, aim) {
   if (p.mana < s.mana) { sound.play("nomana"); flash(0.06, C.blue); return; }
   p.cds[id] = s.cd * p.cdMul;
   p.mana -= s.mana;
-  if (id === "fire") castFireball(aim);
-  else if (id === "frost") castFrost();
+  if (id === "fire") castFireball(aim, s);
+  else if (id === "frost") castFrost(s);
   else if (id === "chain") castChain(aim, s);
-  else castMeteor(aim);
+  else castMeteor(aim, s);
 }
 function hurtPlayer(dmg, sourceX) {
   const p = G.player;
@@ -963,11 +979,11 @@ function hurtPlayer(dmg, sourceX) {
   flash(0.22, C.red);
   shake(5);
   sound.play("hurt");
-  spawnFx(FX.hitSpark, { x: p.x, y: p.y - 24, seed: rnd(1, 9), palette: PAL.blood }, { cut: 0.5 });
+  eventFx("playerHit", p.x, p.y - 24, { seed: rnd(1, 9) }, { cut: 0.5 });
   if (p.hp <= 0) {
     p.hp = 0; p.dead = true; G.mode = "dying"; p.deathT = 0;
-    spawnFx(FX.poof, { x: p.x, y: p.y, seed: 7, palette: PAL.arcane }, { cut: 1.1, under: true });
-    spawnFx(FX.critHit, { x: p.x, y: p.y - 22, seed: 4, palette: PAL.arcane }, { cut: 1.0 });
+    eventFx("death", p.x, p.y, { seed: 7 }, { cut: 1.1, under: true });
+    eventFx("crit", p.x, p.y - 22, { seed: 4 }, { cut: 1.0 });
     shake(9); flash(0.4, C.red);
     sound.play("death");
     after(2.1, () => {
@@ -1014,7 +1030,7 @@ function updatePickups(dt) {
         p.mana = Math.min(p.maxMana, p.mana + 24);
         addDamage(p.x, p.y - 52, 24, C.cyan, false, "+");
       }
-      spawnFx(FX.collectBurst, { x: p.x, y: p.y, seed: rnd(1, 99), palette: k.type === "heart" ? PAL.heal : PAL.water }, { cut: 0.9 });
+      eventFx("pickup", p.x, p.y, { seed: rnd(1, 99) }, { cut: 0.9 });
       sound.play("pickup");
       G.pickups.splice(i, 1);
       continue;
@@ -1053,7 +1069,7 @@ function startWave(n) {
     after(1.1, () => {
       if (G.mode !== "play") return;
       makeEnemy("boss", W - 110, 122);
-      G.banner = { text: "THE HOLLOW EYE", sub: cfg.sub, t: 2.1, max: 2.1 };
+      G.banner = { text: (ENEMY_TYPES.boss?.name ?? "The Hollow Eye").toUpperCase(), sub: cfg.sub, t: 2.1, max: 2.1 };
     });
   }
 }
@@ -1095,7 +1111,7 @@ function chooseUpgrade(i) {
   if (!u || G.mode !== "upgrade") return;
   G.upgradeCounts[u.id] = (G.upgradeCounts[u.id] ?? 0) + 1;
   u.apply(G.player);
-  spawnFx(FX.levelUp, { x: G.player.x, y: G.player.y, seed: rnd(1, 99), palette: PAL.holy, text: "LEVEL UP!" }, { cut: 1.8, follow: true });
+  eventFx("levelUp", G.player.x, G.player.y, { text: "LEVEL UP!" }, { cut: 1.8, follow: true });
   sound.play("chosen");
   G.mode = "play";
   G.banner = null;
@@ -1328,7 +1344,7 @@ function drawHUD(f) {
   // score / wave
   panel(f, W - 124, 6, 118, 50, { a: 0.78 });
   text(f, `SCORE ${G.score}`, W - 116, 10, C.text);
-  text(f, `WAVE ${G.wave}/6`, W - 116, 20, C.gold);
+  text(f, `WAVE ${G.wave}/${WAVES.length}`, W - 116, 20, C.gold);
   text(f, `BEST ${G.high}`, W - 116, 30, C.muted);
   const foes = G.enemies.length + G.spawnQueue.length + G.warnings.length;
   text(f, `FOES ${foes}`, W - 116, 40, foes ? C.text : C.green);
@@ -1337,7 +1353,7 @@ function drawHUD(f) {
   const b = G.boss;
   if (b && !b.dead && G.bossDown === false) {
     const bw = 220, bx = W / 2 - bw / 2, by = 54;
-    text(f, "THE HOLLOW EYE", W / 2, by - 8, C.purple, { align: "center", outline: INK });
+    text(f, (ENEMY_TYPES.boss?.name ?? "The Hollow Eye").toUpperCase(), W / 2, by - 8, C.purple, { align: "center", outline: INK });
     rect(f, bx, by, bw, 7, C.ink);
     rect(f, bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * clamp(b.hp / b.maxHp))), 5, C.red);
     rect(f, bx + 1, by + 1, Math.max(0, Math.round((bw - 2) * clamp(b.hp / b.maxHp))), 2, hex("#ff9a9e"));
@@ -1408,6 +1424,7 @@ function drawTitle(f) {
   const cx = W / 2;
   text(f, "EMBERFALL", cx, 64, C.gold, { font: FONT_BIG, scale: 4, align: "center", outline: INK, shadow: hex("#3a1a12") });
   text(f, "A PIXELFX ARENA", cx, 104, C.cyan, { align: "center", outline: INK });
+  text(f, `STYLE · ${STYLE.meta.name.toUpperCase()}`, cx, 116, C.purple, { align: "center", outline: INK });
   rectA(f, cx - 92, 96, 184, 1, C.edge2, 0.8);
   diamond(f, cx - 98, 96, C.gold, 2); diamond(f, cx + 98, 96, C.gold, 2);
 
@@ -1420,6 +1437,7 @@ function drawTitle(f) {
   const blink = Math.sin(G.time * 4) > -0.25;
   if (blink) text(f, "PRESS ENTER TO DESCEND", cx, 190, C.gold, { font: FONT_BIG, scale: 2, align: "center", outline: INK });
   text(f, `BEST ${G.high}`, cx, 212, C.muted, { align: "center", outline: INK });
+  text(f, "F2 STYLE STUDIO", 8, H - 8, C.cyan, { outline: INK });
   text(f, "VISUALS: PIXELFX (MIT)", W - 8, H - 8, hex("#5d5478"), { align: "right" });
 }
 function drawUpgrade(f) {
@@ -1465,6 +1483,7 @@ function drawPause(f) {
     "1 2 3 4 .......... CAST SPELLS",
     "ESC / P .......... RESUME",
     "M ................ MUTE",
+    "F2 ............... STYLE STUDIO",
   ];
   lines.forEach((ln, i) => text(f, ln, x + 26, y + 54 + i * 11, C.text));
   text(f, "THE HOLLOW EYE WAITS.", W / 2, y + h - 18, C.purple, { align: "center" });
@@ -1590,6 +1609,12 @@ addEventListener("keydown", (e) => {
   if (code === "KeyM" && !e.repeat) {
     sound.toggleMute();
     flash(0.05, C.white);
+  }
+  if (code === "F2" && !e.repeat) {
+    e.preventDefault();
+    const url = "studio.html#style=" + encodeURIComponent(JSON.stringify(STYLE));
+    window.open(url, "_blank");
+    return;
   }
   if (G.mode === "title" && (code === "Enter" || code === "NumpadEnter")) { newGame(); return; }
   if ((G.mode === "gameover" || G.mode === "victory")) {

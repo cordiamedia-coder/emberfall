@@ -1,9 +1,17 @@
-EMBERFALL — a pixelfx arena
-===========================
+EMBERFALL — a pixelfx arena · v1.1
+==================================
 
 Jugar:
-  - Doble clic en EMBERFALL.html (también está en dist/emberfall.html).
-  - En Windows también puedes usar JUGAR.cmd.
+  - Windows: doble clic en JUGAR.cmd.
+  - Cualquier navegador: abre dist/emberfall.html.
+  - No necesita instalación, servidor ni conexión.
+
+Crear tu propio estilo:
+  - Windows: doble clic en ESTUDIO.cmd.
+  - O abre dist/studio.html, o pulsa F2 dentro del juego.
+  - Edita personaje, poderes, animaciones, enemigos, oleadas, santuarios y audio.
+  - GUARDAR Y JUGAR aplica el estilo; COPIAR LINK genera un enlace con el estilo
+    dentro (funciona incluso desde file://). EXPORTAR/IMPORTAR comparte el JSON.
 
 Controles:
   A/D o flechas: mover          Espacio: saltar / doble salto
@@ -11,13 +19,14 @@ Controles:
   1: bola de fuego              2: nova de escarcha
   3: cadena de rayos            4: meteoro
   Esc/P: pausa                  M: silenciar
+  F2: Style Studio
 
 Los dos círculos del suelo son santuarios (una vez por oleada):
   MANA: +50 maná, mantente quieto ~0.55 s.
   HEAL: +30 vida, mantente quieto ~0.7 s.
 
-El juego es un único HTML autónomo; no necesita instalación ni red.
-Los recursos y el código fuente completo están en este paquete.
+Código fuente completo, recursos de pixelfx y documentos en este paquete.
+Reconstruir: npm install && npm run build.
 
 Visuales: pixelfx (MIT) — https://github.com/patch-gg/pixelfx
 Licencias: LICENSE, CREDITS.md y vendor/pixelfx/LICENSE.

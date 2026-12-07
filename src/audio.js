@@ -1,6 +1,7 @@
 // Procedural audio: no samples, just oscillators and filtered noise. Starts on the first gesture.
 export class Sound {
-  constructor() {
+  constructor(volume = 0.34) {
+    this.volume = volume;
     this.ctx = null;
     this.master = null;
     this.muted = false;
@@ -20,7 +21,7 @@ export class Sound {
     try {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.34;
+      this.master.gain.value = this.muted ? 0 : this.volume;
       this.master.connect(this.ctx.destination);
       const len = Math.floor(this.ctx.sampleRate * 1.0);
       const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -33,7 +34,7 @@ export class Sound {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.34;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
     return this.muted;
   }
 

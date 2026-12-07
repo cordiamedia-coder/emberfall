@@ -1,5 +1,6 @@
 // Content: every visual here is a pixelfx effect module (MIT, github.com/patch-gg/pixelfx).
 import { PAL } from "../vendor/pixelfx/core/index.js";
+import { PALETTES, VISUALS, ENEMY_VISUALS } from "./fx-registry.js";
 
 import * as slime from "../vendor/pixelfx/fx/critters/slime.js";
 import * as bat from "../vendor/pixelfx/fx/critters/bat.js";
@@ -173,3 +174,64 @@ export const UPGRADES = [
     apply(p) { p.crit += 0.1; },
   },
 ];
+
+// ------------------------------------------------------------------ style overlay
+// Mutates the base content in place so the rest of the game keeps using the same bindings.
+export function applyStyleToContent(style) {
+  const pal = (name, fallback = "arcane") => PALETTES[name] ?? PALETTES[fallback] ?? PALETTES.fire;
+
+  for (const s of SPELLS) {
+    const c = style.spells[s.id];
+    if (!c) continue;
+    s.name = c.name;
+    s.desc = c.desc;
+    s.mana = c.mana;
+    s.cd = c.cd;
+    s.color = c.color;
+    s.damage = c.damage;
+    s.light = c.light;
+    s.visual = c.visual;
+    s.impact = c.impact;
+    s.visualId = c.visual;
+    s.impactId = c.impact;
+    s.paletteName = c.palette;
+    s.impactPaletteName = c.impactPalette;
+    s.visualMod = VISUALS[c.visual]?.mod ?? VISUALS["hit-spark"].mod;
+    s.impactMod = VISUALS[c.impact]?.mod ?? VISUALS["hit-spark"].mod;
+    s.palette = pal(c.palette);
+    s.impactPalette = pal(c.impactPalette);
+    if (s.id === "fire") { s.burn = c.burn; s.speed = c.speed; s.radius = c.radius; }
+    if (s.id === "frost") { s.radius = c.radius; s.freeze = c.freeze; }
+    if (s.id === "chain") { s.jumps = c.jumps; }
+    if (s.id === "meteor") {
+      s.radius = c.radius; s.burn = c.burn; s.delay = c.delay;
+      s.cast = c.cast;
+      s.castId = c.cast;
+      s.castMod = VISUALS[c.cast]?.mod ?? VISUALS["magic-circle"].mod;
+    }
+  }
+
+  for (const [type, def] of Object.entries(ENEMY_TYPES)) {
+    const c = style.enemies[type];
+    if (!c) continue;
+    def.name = c.name;
+    def.hp = c.hp;
+    def.speed = c.speed;
+    def.damage = c.damage;
+    def.radius = c.radius;
+    const ramp = pal(c.palette);
+    def.options = { ...def.options, palette: ramp };
+    if (type === "slime") def.variants = [ramp];
+    if (type === "boss") def.mod = ENEMY_VISUALS.eyeball.mod;
+    else if (ENEMY_VISUALS[c.visual]) def.mod = ENEMY_VISUALS[c.visual].mod;
+  }
+
+  WAVES.splice(0, WAVES.length, ...style.waves.map((w) => ({
+    ...w,
+    entries: w.entries.map(([type, count]) => [type, count]),
+  })));
+
+  const off = new Set(style.upgrades?.disabled ?? []);
+  const kept = UPGRADES.filter((u) => !off.has(u.id));
+  UPGRADES.splice(0, UPGRADES.length, ...kept);
+}
