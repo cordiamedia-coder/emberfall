@@ -281,6 +281,30 @@ function wavesSection() {
     </div>`;
 }
 
+function upgradesSection() {
+  return `
+    <p class="section-title">MEJORAS</p>
+    <div class="card">
+      <p class="hint">Ajusta los valores de cada carta, sus acumulaciones máximas y qué cartas entran en el mazo. La descripción se genera con esos valores y es la que verás en la partida.</p>
+    </div>
+    ${UPGRADES.map((u) => {
+      const card = style.upgrades.cards[u.id];
+      const text = u.text(card);
+      const off = style.upgrades.disabled.includes(u.id);
+      return `<div class="upgrade-card${off ? " off" : ""}">
+        <div class="upgrade-head">
+          <label><input type="checkbox" data-upgrade="${esc(u.id)}"${off ? "" : " checked"}><b>${esc(u.name)}</b></label>
+          <span class="note">${esc(u.id)}</span>
+        </div>
+        <div class="grid tight">
+          ${numField("Acumulaciones máx.", `upgrades.cards.${u.id}.max`, card.max, 1, 20, 1)}
+          ${u.fields.map((f) => numField(f.label, `upgrades.cards.${u.id}.${f.key}`, card[f.key], f.min, f.max, f.step)).join("")}
+        </div>
+        <p class="note upgrade-desc" style="margin-top:8px">${esc(text.desc)} · ${esc(text.flavor)}</p>
+      </div>`;
+    }).join("")}`;
+}
+
 function worldSection() {
   return `
     <p class="section-title">SANTUARIOS Y EFECTOS</p>
@@ -316,13 +340,7 @@ function worldSection() {
         ${field("Volumen general", `<input type="range" data-path="audio.volume" value="${style.audio.volume}" min="0" max="1" step="0.01"><span class="note">${Math.round(style.audio.volume * 100)}%</span>`)}
       </div>
     </div>
-    <div class="card">
-      <h3>Mejoras disponibles</h3>
-      <p class="hint">Desactiva cartas para construir tu propio mazo. Las estadísticas de cada carta siguen siendo las del juego base.</p>
-      <div class="upgrades">
-        ${UPGRADES.map((u) => `<label><input type="checkbox" data-upgrade="${esc(u.id)}"${style.upgrades.disabled.includes(u.id) ? "" : " checked"}><span><b>${esc(u.name)}</b>${esc(u.desc)}</span></label>`).join("")}
-      </div>
-    </div>`;
+  `;
 }
 
 function advancedSection() {
@@ -346,6 +364,7 @@ function renderTabs() {
     ["powers", "PODERES"],
     ["enemies", "ENEMIGOS"],
     ["waves", "OLEADAS"],
+    ["upgrades", "MEJORAS"],
     ["world", "MUNDO / FX"],
     ["advanced", "AVANZADO"],
   ];
@@ -356,6 +375,7 @@ function renderPanel() {
     : tab === "powers" ? powersSection()
     : tab === "enemies" ? enemiesSection()
     : tab === "waves" ? wavesSection()
+    : tab === "upgrades" ? upgradesSection()
     : tab === "world" ? worldSection()
     : advancedSection();
 }
@@ -599,6 +619,16 @@ function randomVisual() {
   toast("Paletas y animaciones aleatorias");
 }
 
+function updateUpgradeText(el) {
+  const id = el.dataset.path.split(".")[2];
+  const u = UPGRADES.find((x) => x.id === id);
+  const card = style.upgrades.cards[id];
+  const out = el.closest(".upgrade-card")?.querySelector(".upgrade-desc");
+  if (!u || !card || !out) return;
+  const t = u.text(card);
+  out.textContent = `${t.desc} · ${t.flavor}`;
+}
+
 // ------------------------------------------------------------------ input
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-action]");
@@ -651,6 +681,7 @@ panel.addEventListener("input", (e) => {
     markDirty();
     updateBasics(el);
     refreshPreview();
+    if (el.dataset.path.startsWith("upgrades.cards.")) updateUpgradeText(el);
     if (el.dataset.path === "audio.volume") {
       const pct = Math.round(Number(el.value) * 100);
       const note = el.parentElement?.querySelector(".note");
@@ -672,6 +703,7 @@ panel.addEventListener("input", (e) => {
       toast("Debe quedar al menos una mejora activa");
     }
     markDirty();
+    el.closest(".upgrade-card")?.classList.toggle("off", !el.checked);
     return;
   }
 });

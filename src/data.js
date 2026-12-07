@@ -123,55 +123,89 @@ export const SPELLS = [
   },
 ];
 
-// The upgrade deck. `max` limits stacks; every card applies to the player object.
+// The upgrade deck. Each card declares its editable fields (Studio), default values, stack limit
+// and a text/apply pair that read those values. The game overwrites `desc`/`flavor` at boot.
 export const UPGRADES = [
   {
-    id: "hp", name: "EMBER HEART", desc: "+25 MAX HP", flavor: "AND FULLY HEAL", max: 5,
-    apply(p) { p.maxHp += 25; p.hp = p.maxHp; },
+    id: "hp", name: "EMBER HEART", max: 5, params: { amount: 25 },
+    fields: [{ key: "amount", label: "Vida máxima", min: 1, max: 500, step: 1 }],
+    text(v) { return { desc: `+${v.amount} MAX HP`, flavor: "AND FULLY HEAL" }; },
+    apply(p, v) { p.maxHp += v.amount; p.hp = p.maxHp; },
   },
   {
-    id: "mana", name: "DEEP WELL", desc: "+30 MAX MANA", flavor: "+2 MANA REGEN", max: 5,
-    apply(p) { p.maxMana += 30; p.regen += 2; p.mana = p.maxMana; },
+    id: "mana", name: "DEEP WELL", max: 5, params: { amount: 30, regen: 2 },
+    fields: [
+      { key: "amount", label: "Maná máximo", min: 1, max: 500, step: 1 },
+      { key: "regen", label: "Regeneración MP/s", min: 0, max: 50, step: 0.1 },
+    ],
+    text(v) { return { desc: `+${v.amount} MAX MANA`, flavor: `+${v.regen} MANA REGEN` }; },
+    apply(p, v) { p.maxMana += v.amount; p.regen += v.regen; p.mana = p.maxMana; },
   },
   {
-    id: "dmg", name: "SHARPENED HEX", desc: "+20% DAMAGE", flavor: "ALL SPELLS AND BOLTS", max: 5,
-    apply(p) { p.damage *= 1.2; },
+    id: "dmg", name: "SHARPENED HEX", max: 5, params: { percent: 20 },
+    fields: [{ key: "percent", label: "Daño (%)", min: 1, max: 100, step: 1 }],
+    text(v) { return { desc: `+${v.percent}% DAMAGE`, flavor: "ALL SPELLS AND BOLTS" }; },
+    apply(p, v) { p.damage *= 1 + v.percent / 100; },
   },
   {
-    id: "cd", name: "QUICKENED BLOOD", desc: "-12% COOLDOWNS", flavor: "SPELLS RECOVER FASTER", max: 5,
-    apply(p) { p.cdMul *= 0.88; },
+    id: "cd", name: "QUICKENED BLOOD", max: 5, params: { percent: 12 },
+    fields: [{ key: "percent", label: "Cooldowns (%)", min: 1, max: 50, step: 1 }],
+    text(v) { return { desc: `-${v.percent}% COOLDOWNS`, flavor: "SPELLS RECOVER FASTER" }; },
+    apply(p, v) { p.cdMul *= 1 - v.percent / 100; },
   },
   {
-    id: "speed", name: "WIND STEP", desc: "+14% MOVE SPEED", flavor: "LIGHT ON YOUR FEET", max: 4,
-    apply(p) { p.speed *= 1.14; },
+    id: "speed", name: "WIND STEP", max: 4, params: { percent: 14 },
+    fields: [{ key: "percent", label: "Velocidad (%)", min: 1, max: 100, step: 1 }],
+    text(v) { return { desc: `+${v.percent}% MOVE SPEED`, flavor: "LIGHT ON YOUR FEET" }; },
+    apply(p, v) { p.speed *= 1 + v.percent / 100; },
   },
   {
-    id: "bolt", name: "TWIN BOLTS", desc: "+1 ARCANE BOLT", flavor: "PER CAST", max: 2,
-    apply(p) { p.bolts += 1; },
+    id: "bolt", name: "TWIN BOLTS", max: 2, params: { count: 1 },
+    fields: [{ key: "count", label: "Proyectiles extra", min: 1, max: 5, step: 1 }],
+    text(v) { return { desc: `+${v.count} ARCANE BOLT${v.count > 1 ? "S" : ""}`, flavor: "PER CAST" }; },
+    apply(p, v) { p.bolts += v.count; },
   },
   {
-    id: "vamp", name: "SANGUINE SIGIL", desc: "HEAL 2 HP PER KILL", flavor: "THE ARENA FEEDS YOU", max: 3,
-    apply(p) { p.vamp += 2; },
+    id: "vamp", name: "SANGUINE SIGIL", max: 3, params: { amount: 2 },
+    fields: [{ key: "amount", label: "Vida por muerte", min: 1, max: 50, step: 1 }],
+    text(v) { return { desc: `HEAL ${v.amount} HP PER KILL`, flavor: "THE ARENA FEEDS YOU" }; },
+    apply(p, v) { p.vamp += v.amount; },
   },
   {
-    id: "burn", name: "PYROMANCY", desc: "FIREBALLS BURN HARDER", flavor: "+80% BURN DAMAGE", max: 3,
-    apply(p) { p.burn *= 1.8; },
+    id: "burn", name: "PYROMANCY", max: 3, params: { percent: 80 },
+    fields: [{ key: "percent", label: "Quemadura (%)", min: 1, max: 500, step: 1 }],
+    text(v) { return { desc: "FIREBALLS BURN HARDER", flavor: `+${v.percent}% BURN DAMAGE` }; },
+    apply(p, v) { p.burn *= 1 + v.percent / 100; },
   },
   {
-    id: "frost", name: "DEEP FREEZE", desc: "FROST NOVA +30% SIZE", flavor: "+1S FREEZE", max: 3,
-    apply(p) { p.frostR *= 1.3; p.frostDur += 1; },
+    id: "frost", name: "DEEP FREEZE", max: 3, params: { radius: 30, freeze: 1 },
+    fields: [
+      { key: "radius", label: "Tamaño de la nova (%)", min: 1, max: 200, step: 1 },
+      { key: "freeze", label: "Congelación extra (s)", min: 0, max: 10, step: 0.1 },
+    ],
+    text(v) { return { desc: `FROST NOVA +${v.radius}% SIZE`, flavor: `+${v.freeze}S FREEZE` }; },
+    apply(p, v) { p.frostR *= 1 + v.radius / 100; p.frostDur += v.freeze; },
   },
   {
-    id: "chain", name: "CONDUIT", desc: "CHAIN LIGHTNING +1 JUMP", flavor: "AND +15% DAMAGE", max: 3,
-    apply(p) { p.chainJumps += 1; p.damage *= 1.15; },
+    id: "chain", name: "CONDUIT", max: 3, params: { jumps: 1, percent: 15 },
+    fields: [
+      { key: "jumps", label: "Saltos extra", min: 1, max: 5, step: 1 },
+      { key: "percent", label: "Daño (%)", min: 1, max: 100, step: 1 },
+    ],
+    text(v) { return { desc: `CHAIN LIGHTNING +${v.jumps} JUMP${v.jumps > 1 ? "S" : ""}`, flavor: `AND +${v.percent}% DAMAGE` }; },
+    apply(p, v) { p.chainJumps += v.jumps; p.damage *= 1 + v.percent / 100; },
   },
   {
-    id: "dash", name: "PHANTOM STEP", desc: "DASH COOLDOWN -30%", flavor: "LEAVE THE HIT BEHIND", max: 2,
-    apply(p) { p.dashCd *= 0.7; },
+    id: "dash", name: "PHANTOM STEP", max: 2, params: { percent: 30 },
+    fields: [{ key: "percent", label: "Cooldown del dash (%)", min: 1, max: 90, step: 1 }],
+    text(v) { return { desc: `DASH COOLDOWN -${v.percent}%`, flavor: "LEAVE THE HIT BEHIND" }; },
+    apply(p, v) { p.dashCd *= 1 - v.percent / 100; },
   },
   {
-    id: "crit", name: "FATAL FOCUS", desc: "+10% CRIT CHANCE", flavor: "CRITS DEAL DOUBLE", max: 4,
-    apply(p) { p.crit += 0.1; },
+    id: "crit", name: "FATAL FOCUS", max: 4, params: { percent: 10 },
+    fields: [{ key: "percent", label: "Crítico extra (%)", min: 1, max: 100, step: 1 }],
+    text(v) { return { desc: `+${v.percent}% CRIT CHANCE`, flavor: "CRITS DEAL DOUBLE" }; },
+    apply(p, v) { p.crit += v.percent / 100; },
   },
 ];
 
@@ -232,6 +266,19 @@ export function applyStyleToContent(style) {
   })));
 
   const off = new Set(style.upgrades?.disabled ?? []);
+  const cards = style.upgrades?.cards ?? {};
   const kept = UPGRADES.filter((u) => !off.has(u.id));
+  for (const u of kept) {
+    const card = cards[u.id];
+    const params = { ...u.params };
+    if (card) {
+      u.max = card.max;
+      for (const f of u.fields) params[f.key] = card[f.key];
+    }
+    u.params = params;
+    const t = u.text(params);
+    u.desc = t.desc;
+    u.flavor = t.flavor;
+  }
   UPGRADES.splice(0, UPGRADES.length, ...kept);
 }

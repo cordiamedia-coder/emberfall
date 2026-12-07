@@ -72,6 +72,12 @@ function defaultSpells() {
   };
 }
 
+function defaultCards() {
+  const cards = {};
+  for (const u of UPGRADES) cards[u.id] = { max: u.max, ...D(u.params) };
+  return cards;
+}
+
 export const DEFAULT_STYLE = {
   version: STYLE_VERSION,
   meta: { name: "Emberfall", author: "" },
@@ -118,7 +124,7 @@ export const DEFAULT_STYLE = {
     portal: { visual: "portal", palette: "arcane", light: 1 },
     bossStrike: { visual: "lightning-strike", palette: "volt", light: 1.2 },
   },
-  upgrades: { disabled: [] },
+  upgrades: { disabled: [], cards: defaultCards() },
   audio: { volume: 0.34 },
 };
 
@@ -302,6 +308,15 @@ export function normalizeStyle(input) {
   }
 
   merged.upgrades = merged.upgrades ?? {};
+  const inCards = isObj(merged.upgrades.cards) ? merged.upgrades.cards : {};
+  const cards = {};
+  for (const u of UPGRADES) {
+    const src = isObj(inCards[u.id]) ? inCards[u.id] : {};
+    const card = { max: int(src.max, u.max, 1, 20) };
+    for (const f of u.fields) card[f.key] = num(src[f.key], u.params[f.key], f.min, f.max);
+    cards[u.id] = card;
+  }
+  merged.upgrades.cards = cards;
   const validUpgrades = new Set(UPGRADES.map((u) => u.id));
   merged.upgrades.disabled = Array.isArray(merged.upgrades.disabled)
     ? [...new Set(merged.upgrades.disabled.filter((id) => validUpgrades.has(id)))]

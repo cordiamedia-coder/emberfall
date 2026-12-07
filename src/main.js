@@ -1091,8 +1091,12 @@ function updateWave(dt) {
 }
 function openUpgrade() {
   if (G.mode !== "play") return;
+  const choices = rollUpgrades();
+  // Every card may be maxed or disabled (the Studio can set low stack limits): never show an
+  // empty choice screen, just continue to the next wave.
+  if (!choices.length) { startWave(G.wave + 1); return; }
   G.mode = "upgrade";
-  G.upgradeChoices = rollUpgrades();
+  G.upgradeChoices = choices;
   G.hover = -1;
   G.upgradeRects = [];
   sound.play("upgrade");
@@ -1110,7 +1114,7 @@ function chooseUpgrade(i) {
   const u = G.upgradeChoices[i];
   if (!u || G.mode !== "upgrade") return;
   G.upgradeCounts[u.id] = (G.upgradeCounts[u.id] ?? 0) + 1;
-  u.apply(G.player);
+  u.apply(G.player, u.params);
   eventFx("levelUp", G.player.x, G.player.y, { text: "LEVEL UP!" }, { cut: 1.8, follow: true });
   sound.play("chosen");
   G.mode = "play";

@@ -117,9 +117,11 @@
   .event-row { display: grid; grid-template-columns: 112px minmax(120px, 1fr) minmax(100px, .8fr) 68px 42px; gap: 8px; align-items: end; padding: 7px 0; border-top: 1px solid rgba(91, 79, 134, .2); }
   .event-row:first-of-type { border-top: 0; }
   .event-row .name { color: var(--text); font-size: 11px; padding-bottom: 8px; }
-  .upgrades { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
-  .upgrades label { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font-size: 10px; line-height: 1.35; padding: 6px; border: 1px solid var(--edge); background: var(--panel2); }
-  .upgrades b { color: var(--text); display: block; font-size: 10px; }
+  .upgrade-card { border: 1px solid var(--edge); padding: 10px; margin-bottom: 10px; background: rgba(10, 8, 16, .45); }
+  .upgrade-card.off { opacity: .55; }
+  .upgrade-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .upgrade-head label { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 11px; letter-spacing: .06em; }
+  .upgrade-head b { color: var(--gold); }
   aside.preview { position: sticky; top: 78px; }
   .preview-box { border: 1px solid var(--edge); background: var(--panel2); padding: 10px; margin-bottom: 12px; }
   .preview-box h3 { margin: 0 0 8px; font-size: 10px; color: var(--muted); letter-spacing: .12em; }

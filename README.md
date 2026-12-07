@@ -57,9 +57,10 @@ funciona en el navegador y permite crear estilos completos sin tocar código:
 - **Enemigos:** vida, daño, velocidad, radio, paleta y animación de cada criatura; nombre y vida del jefe.
 - **Oleadas:** nombre, subtítulo, ritmo de aparición, máximo de enemigos vivos y cantidad de cada tipo;
   añade o borra oleadas antes del jefe final.
+- **Mejoras:** valores de las doce cartas (vida, maná, daño, cooldown, crítico, quemadura, acumulaciones
+  máximas…), descripción generada con esos valores y qué cartas forman el mazo.
 - **Mundo:** santuarios de maná/vida, efectos de impacto, crítico, muerte, level-up, dash, recogida,
-  proyectiles enemigos y muerte del jefe, con efecto, paleta e intensidad de luz; volumen del audio;
-  qué cartas de mejora aparecen en la partida.
+  proyectiles enemigos y muerte del jefe, con efecto, paleta e intensidad de luz; volumen del audio.
 - **Avanzado:** JSON completo del estilo, importar/exportar, aleatorio visual, volver al estilo base y
   copiar un enlace que lleva el estilo aplicado.
 
