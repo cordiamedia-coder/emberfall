@@ -7,6 +7,10 @@ código de pixelfx ejecutándose en vivo. No hay sprites importados: cada píxel
 
 ![Pantalla de título](screenshots/title.png)
 
+## Jugar online
+
+**https://cordiamedia-coder.github.io/emberfall/**
+
 ## Jugar
 
 Abre **`EMBERFALL.html`** (en la raíz del paquete) o **`dist/emberfall.html`** en el navegador. Es un único archivo autónomo (≈240 KiB) sin dependencias,
