@@ -707,7 +707,7 @@ function castFrost(s) {
   }
   shake(4); sound.play("frost"); p.castT = 0.3;
 }
-function castChain(aim, spell) {
+function castChain(aim, s) {
   const p = G.player;
   const pool = G.enemies.filter((e) => !e.dead);
   if (!pool.length) return;
@@ -1642,12 +1642,13 @@ const titleSlime = createFx(FX.slime, { x: 408, y: GY, seed: 4 });
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function frame(now) {
+  // Schedule first: an exception in update/render must not stop the loop for good.
+  requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (G.mode === "title") titleSlime.update(dt);
   update(dt);
   render();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
