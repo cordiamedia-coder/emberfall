@@ -1,0 +1,23 @@
+EMBERFALL — a pixelfx arena
+===========================
+
+Jugar:
+  - Doble clic en EMBERFALL.html (también está en dist/emberfall.html).
+  - En Windows también puedes usar JUGAR.cmd.
+
+Controles:
+  A/D o flechas: mover          Espacio: saltar / doble salto
+  Shift: dash                   Ratón + clic / J: rayo arcano
+  1: bola de fuego              2: nova de escarcha
+  3: cadena de rayos            4: meteoro
+  Esc/P: pausa                  M: silenciar
+
+Los dos círculos del suelo son santuarios (una vez por oleada):
+  MANA: +50 maná, mantente quieto ~0.55 s.
+  HEAL: +30 vida, mantente quieto ~0.7 s.
+
+El juego es un único HTML autónomo; no necesita instalación ni red.
+Los recursos y el código fuente completo están en este paquete.
+
+Visuales: pixelfx (MIT) — https://github.com/patch-gg/pixelfx
+Licencias: LICENSE, CREDITS.md y vendor/pixelfx/LICENSE.

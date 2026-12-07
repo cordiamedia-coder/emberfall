@@ -1,0 +1,14 @@
+{
+  "name": "emberfall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EMBERFALL — a pixel-art arena survival game built entirely from pixelfx effects",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.10"
+  }
+}

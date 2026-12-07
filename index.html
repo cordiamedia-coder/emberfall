@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBERFALL — a pixelfx arena</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(120% 90% at 50% 34%, #191229 0%, #0b0812 56%, #050409 100%);
+    color: #f2eeff;
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  #stage {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    box-sizing: border-box;
+  }
+  #game {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #07060d;
+    border: 1px solid #2b2440;
+    box-shadow:
+      0 0 0 1px #08060e,
+      0 24px 90px rgba(0, 0, 0, .75),
+      0 0 90px rgba(124, 72, 236, .12);
+    cursor: default;
+    will-change: transform;
+  }
+  #tip {
+    position: fixed;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: .12em;
+    color: #4f4768;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+  @media (max-height: 520px) { #tip { display: none; } }
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="480" height="270" aria-label="Emberfall, a pixel-art arena survival game"></canvas>
+</main>
+<div id="tip">WASD MOVE · SPACE JUMP · SHIFT DASH · LMB BOLT · 1–4 SPELLS</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
