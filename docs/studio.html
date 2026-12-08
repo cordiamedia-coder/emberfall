@@ -311,7 +311,7 @@
     ${Qf.map(qu).join("")}`}function Ju(){return`
     <p class="section-title">ENEMIGOS</p>
     <div class="card">
-      <p class="hint">Los nombres y colores se usan en el juego; el jefe muestra su nombre en la barra superior.</p>
+      <p class="hint">Los nombres y colores se usan en el juego; el jefe muestra su nombre en la barra superior. Su vida se multiplica por el ancho de la arena (hasta \xD71.5), igual que la dificultad de las oleadas.</p>
       ${["slime","bat","eyeball","ghost","skull","boss"].map(a=>{let t=J.enemies[a],e=a==="boss"?"JEFE FINAL":Pe.enemies[a].name.toUpperCase();return`<div class="enemy">
           <div class="enemy-name">${pt(e)}<br><span style="color:var(--muted);font-size:9px">${pt(a)}</span></div>
           <div>

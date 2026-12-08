@@ -506,7 +506,7 @@ function enemyCenter(e) {
 function makeEnemy(type, x, y, opts = {}) {
   const def = ENEMY_TYPES[type];
   const hero = G.player;
-  const hpScale = def.boss ? 1 : 1 + (G.wave - 1) * 0.14;
+  const hpScale = def.boss ? arenaScale() : 1 + (G.wave - 1) * 0.14;
   const e = {
     type, def, x, y,
     vx: 0, vy: 0, hp: Math.round(def.hp * hpScale), maxHp: Math.round(def.hp * hpScale),

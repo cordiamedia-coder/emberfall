@@ -225,7 +225,7 @@ function enemiesSection() {
   return `
     <p class="section-title">ENEMIGOS</p>
     <div class="card">
-      <p class="hint">Los nombres y colores se usan en el juego; el jefe muestra su nombre en la barra superior.</p>
+      <p class="hint">Los nombres y colores se usan en el juego; el jefe muestra su nombre en la barra superior. Su vida se multiplica por el ancho de la arena (hasta ×1.5), igual que la dificultad de las oleadas.</p>
       ${["slime", "bat", "eyeball", "ghost", "skull", "boss"].map((type) => {
         const e = style.enemies[type];
         const label = type === "boss" ? "JEFE FINAL" : DEFAULT_STYLE.enemies[type].name.toUpperCase();
