@@ -256,7 +256,7 @@ function wavesSection() {
   return `
     <p class="section-title">OLEADAS</p>
     <div class="card">
-      <p class="hint">La última oleada es siempre el jefe. Añade oleadas antes de él; por seguridad no se puede quitar la última.</p>
+      <p class="hint">La última oleada es siempre el jefe. Añade oleadas antes de él; por seguridad no se puede quitar la última. En pantallas anchas el juego multiplica las cantidades, el máximo de vivos y el ritmo por el ancho de la arena (hasta ×1.5) para mantener la densidad.</p>
       <div class="row" style="margin-bottom:10px">
         <button data-action="wave-add">+ AÑADIR OLEADA</button>
         <span class="note">${waves.length} oleadas · el jefe siempre cierra la arena</span>

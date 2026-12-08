@@ -1166,13 +1166,19 @@ function updateDamage(dt) {
 }
 
 // ------------------------------------------------------------------ waves
+// Enemy density and spawn cadence follow the arena width so 21:9 stays as demanding as 16:9.
+const arenaScale = () => W / 480;
 function startWave(n) {
   G.wave = n;
   const cfg = WAVES[n - 1];
+  const ws = arenaScale();
   G.spawnQueue = [];
-  for (const [type, count] of cfg.entries) for (let i = 0; i < count; i++) G.spawnQueue.push(type);
+  for (const [type, count] of cfg.entries) {
+    const total = Math.max(1, Math.round(count * ws));
+    for (let i = 0; i < total; i++) G.spawnQueue.push(type);
+  }
   shuffle(G.spawnQueue);
-  G.spawnTimer = cfg.boss ? 999 : 0.9;
+  G.spawnTimer = cfg.boss ? 999 : 0.9 / ws;
   G.banner = { text: `WAVE ${n}`, sub: cfg.name, t: 2.4, max: 2.4 };
   G.warnings = [];
   for (const s of SHRINES) G.shrines[s.id] = { used: false, stand: 0 };
@@ -1190,11 +1196,13 @@ function startWave(n) {
 function updateWave(dt) {
   const cfg = WAVES[G.wave - 1];
   if (!cfg || cfg.boss) return;
-  if (G.spawnQueue.length && G.enemies.length < cfg.maxAlive) {
+  const ws = arenaScale();
+  const maxAlive = Math.max(1, Math.round(cfg.maxAlive * ws));
+  if (G.spawnQueue.length && G.enemies.length < maxAlive) {
     G.spawnTimer -= dt;
     if (G.spawnTimer <= 0) {
       queueWarning();
-      G.spawnTimer = cfg.every * rnd(0.75, 1.25);
+      G.spawnTimer = (cfg.every / ws) * rnd(0.75, 1.25);
     }
   }
   if (!G.waveCleared && !G.spawnQueue.length && !G.warnings.length && !G.enemies.length) {
