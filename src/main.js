@@ -74,25 +74,26 @@ let img = ctx.createImageData(W, H);
 const sound = new Sound(STYLE.audio.volume);
 
 // ------------------------------------------------------------------ touch layout
-const JOY = { x: 62, y: 208, r: 40, knob: 15 };
+const STICK = { r: 38, range: 46, dead: 0.25, knob: 14 };
 const PAUSE_BTN = { x: W / 2, y: 13, r: 9 };
 const TOUCH_BUTTONS = [
-  { id: "jump", x: 0, dx: 34, y: 232, r: 22, code: "Space", label: "JUMP", color: C.cyan },
-  { id: "dash", x: 0, dx: 78, y: 238, r: 16, code: "ShiftLeft", label: "DASH", color: C.purple },
-  { id: "fire", x: 0, dx: 76, y: 150, r: 16, spell: true },
-  { id: "frost", x: 0, dx: 34, y: 150, r: 16, spell: true },
-  { id: "chain", x: 0, dx: 76, y: 188, r: 16, spell: true },
-  { id: "meteor", x: 0, dx: 34, y: 188, r: 16, spell: true },
+  { id: "jump", x: 0, y: 115, r: 20, code: "Space", label: "JUMP", color: C.cyan, fx: 0.07 },
+  { id: "dash", x: 0, y: 175, r: 16, code: "ShiftLeft", label: "DASH", color: C.purple, fx: 0.07 },
+  { id: "fire", x: 0, dx: 84, y: 82, r: 16, spell: true },
+  { id: "frost", x: 0, dx: 32, y: 82, r: 16, spell: true },
+  { id: "chain", x: 0, dx: 84, y: 134, r: 16, spell: true },
+  { id: "meteor", x: 0, dx: 32, y: 134, r: 16, spell: true },
 ];
 function placeTouchControls() {
-  for (const b of TOUCH_BUTTONS) b.x = W - b.dx;
+  for (const b of TOUCH_BUTTONS) b.x = b.fx === undefined ? W - b.dx : Math.round(W * b.fx);
   PAUSE_BTN.x = Math.round(W / 2);
 }
 placeTouchControls();
+const makeStick = () => ({ id: null, active: false, ox: 0, oy: 0, dx: 0, dy: 0 });
 const TOUCH = {
   enabled: !!(window.matchMedia && matchMedia("(pointer: coarse)").matches),
-  joy: { id: null, active: false, dx: 0, dy: 0, kx: JOY.x, ky: JOY.y },
-  fireId: null,
+  move: makeStick(),
+  aim: makeStick(),
   glow: {},
 };
 
@@ -169,7 +170,7 @@ document.getElementById("rotate-ok")?.addEventListener("click", () => {
   rotateEl?.classList.add("dismissed");
   if (rotatePaused && G.mode === "pause") { rotatePaused = false; G.mode = "play"; }
 });
-const TOUCH_TIP = "STICK MOVE · TAP AIM / FIRE · BUTTONS CAST · <a href=\"studio.html\" style=\"pointer-events:auto;color:#7ee8fa\">STYLE STUDIO</a>";
+const TOUCH_TIP = "LEFT STICK MOVE · RIGHT STICK AIM / FIRE · <a href=\"studio.html\" style=\"pointer-events:auto;color:#7ee8fa\">STYLE STUDIO</a>";
 function enableTouchUI() {
   if (!TOUCH.enabled) {
     TOUCH.enabled = true;
@@ -1010,7 +1011,7 @@ function updatePlayer(dt) {
   p.aim = aim;
   if (G.mouse.active) p.facing = aim.dx < 0 ? -1 : 1;
   else if (Math.abs(p.vx) > 4) p.facing = p.vx < 0 ? -1 : 1;
-  const touchDir = TOUCH.joy.active && Math.abs(TOUCH.joy.dx) > 0.3 ? Math.sign(TOUCH.joy.dx) : 0;
+  const touchDir = TOUCH.move.active && Math.abs(TOUCH.move.dx) > 0.3 ? Math.sign(TOUCH.move.dx) : 0;
 
   // jump / dash
   if (G.pressed.has("Space")) {
@@ -1511,23 +1512,25 @@ function drawHUD(f) {
     text(f, `x${G.combo} COMBO`, W / 2, 70, C.gold, { align: "center", outline: INK, scale: 1, a });
   }
 
-  // spell bar
-  const sw = 36, gap = 7, total = SPELLS.length * sw + (SPELLS.length - 1) * gap;
-  const sx = Math.round(W / 2 - total / 2), sy = H - 36;
-  SPELLS.forEach((s, i) => {
-    const x = sx + i * (sw + gap);
-    const cd = G.player.cds[s.id] ?? 0;
-    const ready = cd <= 0 && G.player.mana >= s.mana;
-    panel(f, x, sy, sw, 28, { a: 0.88, edge: ready ? hex(s.color) : C.edge });
-    drawIcon(f, s.icon, x + 7, sy + 5);
-    text(f, s.key, x + 3, sy + 2, C.muted);
-    text(f, `${s.mana}`, x + sw - 4, sy + 21, ready ? C.cyan : C.muted, { align: "right" });
-    if (cd > 0) {
-      const frac = clamp(cd / (s.cd * G.player.cdMul));
-      rectA(f, x + 1, sy + 1, sw - 2, Math.ceil((28 - 2) * frac), C.ink, 0.72);
-      text(f, cd.toFixed(1), x + sw / 2, sy + 10, C.white, { align: "center" });
-    }
-  });
+  // spell bar (touch has its own buttons above the aim stick)
+  if (!TOUCH.enabled) {
+    const sw = 36, gap = 7, total = SPELLS.length * sw + (SPELLS.length - 1) * gap;
+    const sx = Math.round(W / 2 - total / 2), sy = H - 36;
+    SPELLS.forEach((s, i) => {
+      const x = sx + i * (sw + gap);
+      const cd = G.player.cds[s.id] ?? 0;
+      const ready = cd <= 0 && G.player.mana >= s.mana;
+      panel(f, x, sy, sw, 28, { a: 0.88, edge: ready ? hex(s.color) : C.edge });
+      drawIcon(f, s.icon, x + 7, sy + 5);
+      text(f, s.key, x + 3, sy + 2, C.muted);
+      text(f, `${s.mana}`, x + sw - 4, sy + 21, ready ? C.cyan : C.muted, { align: "right" });
+      if (cd > 0) {
+        const frac = clamp(cd / (s.cd * G.player.cdMul));
+        rectA(f, x + 1, sy + 1, sw - 2, Math.ceil((28 - 2) * frac), C.ink, 0.72);
+        text(f, cd.toFixed(1), x + sw / 2, sy + 10, C.white, { align: "center" });
+      }
+    });
+  }
 
   if (sound.muted) text(f, "MUTED", W - 8, H - 8, C.muted, { align: "right", outline: INK });
 
@@ -1577,7 +1580,7 @@ function drawTitle(f) {
 
   panel(f, 74, 130, W - 148, 54, { a: 0.72 });
   const help = TOUCH.enabled
-    ? ["STICK  MOVE     TAP  AIM / FIRE", "JUMP AND DASH BUTTONS", "SPELL BUTTONS 1–4", "II PAUSE"]
+    ? ["LEFT STICK MOVE · RIGHT STICK AIM", "STICKS APPEAR WHERE YOU TOUCH", "JUMP / DASH LEFT · SPELLS RIGHT", "II PAUSE"]
     : ["WASD / ARROWS  MOVE     SPACE  JUMP", "SHIFT  DASH     LMB / J  ARCANE BOLT", "1 FIREBALL   2 FROST NOVA   3 CHAIN   4 METEOR", "ESC PAUSE     M MUTE"];
   help.forEach((ln, i) => text(f, ln, cx, 140 + i * 10, i < 2 ? C.text : C.muted, { align: "center" }));
 
@@ -1701,11 +1704,25 @@ function drawTouch(f) {
   text(f, paused ? ">" : "II", PAUSE_BTN.x, PAUSE_BTN.y - 3, paused ? C.gold : C.muted, { align: "center", outline: INK });
   if (paused) return;
 
-  // movement stick
-  pl.ellipse(JOY.x, JOY.y, JOY.r, JOY.r, C.panel, 0.3);
-  pl.ellipse(JOY.x, JOY.y, JOY.r - 7, JOY.r - 7, C.edge, 0.22);
-  pl.ellipse(TOUCH.joy.kx, TOUCH.joy.ky, JOY.knob, JOY.knob, C.cyan, TOUCH.joy.active ? 0.62 : 0.3);
-  pl.ellipse(TOUCH.joy.kx, TOUCH.joy.ky, JOY.knob - 5, JOY.knob - 5, C.ink, 0.55);
+  const drawStick = (s, hx, hy, label, color) => {
+    if (!s.active) {
+      // Compact hint: the real base appears under the finger when the stick starts.
+      const r = 24;
+      pl.ellipse(hx, hy, r, r, C.panel, 0.2);
+      pl.ellipse(hx, hy, r - 5, r - 5, C.edge, 0.16);
+      text(f, label, hx, hy - 3, C.muted, { align: "center", outline: INK, a: 0.75 });
+      return;
+    }
+    const x = s.ox, y = s.oy;
+    pl.ellipse(x, y, STICK.r, STICK.r, C.panel, 0.34);
+    pl.ellipse(x, y, STICK.r - 7, STICK.r - 7, C.edge, 0.24);
+    const kx = x + s.dx * STICK.r * 0.82;
+    const ky = y + s.dy * STICK.r * 0.82;
+    pl.ellipse(kx, ky, STICK.knob, STICK.knob, color, 0.62);
+    pl.ellipse(kx, ky, STICK.knob - 5, STICK.knob - 5, C.ink, 0.55);
+  };
+  drawStick(TOUCH.move, Math.round(W * 0.16), H - 50, "MOVE", C.cyan);
+  drawStick(TOUCH.aim, Math.round(W * 0.84), H - 50, "AIM", C.gold);
 
   // jump, dash and the four spells
   for (const b of TOUCH_BUTTONS) {
@@ -1779,17 +1796,48 @@ function toGame(e) {
 function hitTouch(g, c, pad = 8) {
   return dist(g.x, g.y, c.x, c.y) <= c.r + pad;
 }
-function touchAim(g) {
-  G.mouse.x = g.x; G.mouse.y = g.y;
-  G.mouse.active = true;
-  G.mouse.lastMove = G.time;
+function updateStick(s, g) {
+  const dx = clamp((g.x - s.ox) / STICK.range, -1, 1);
+  const dy = clamp((g.y - s.oy) / STICK.range, -1, 1);
+  s.dx = dx;
+  s.dy = dy;
+  if (s !== TOUCH.aim) return;
+  const p = G.player;
+  if (!p || p.dead) { G.mouse.down = false; return; }
+  const mag = Math.hypot(dx, dy);
+  if (mag > STICK.dead) {
+    const a = Math.atan2(dy, dx);
+    G.mouse.x = p.x + Math.cos(a) * 150;
+    G.mouse.y = p.y - 27 + Math.sin(a) * 150;
+    G.mouse.active = true;
+    G.mouse.down = true;
+    G.mouse.lastMove = G.time;
+  } else {
+    G.mouse.down = false;
+  }
+}
+function startStick(s, e, g) {
+  s.id = e.pointerId;
+  s.active = true;
+  s.ox = g.x;
+  s.oy = g.y;
+  s.dx = 0;
+  s.dy = 0;
+  if (s === TOUCH.aim) G.mouse.down = false;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+  updateStick(s, g);
+}
+function resetStick(s) {
+  s.id = null;
+  s.active = false;
+  s.dx = 0;
+  s.dy = 0;
 }
 function resetTouch() {
-  TOUCH.joy.id = null; TOUCH.joy.active = false;
-  TOUCH.joy.dx = 0; TOUCH.joy.dy = 0;
-  TOUCH.joy.kx = JOY.x; TOUCH.joy.ky = JOY.y;
-  TOUCH.fireId = null;
+  resetStick(TOUCH.move);
+  resetStick(TOUCH.aim);
   G.mouse.down = false;
+  G.mouse.active = false;
 }
 function touchDown(e, g) {
   if (G.mode === "title") { sound.play("click"); newGame(); return; }
@@ -1809,13 +1857,6 @@ function touchDown(e, g) {
     sound.play("click");
     return;
   }
-  if (!TOUCH.joy.id && hitTouch(g, JOY, 12)) {
-    TOUCH.joy.id = e.pointerId;
-    TOUCH.joy.active = true;
-    try { canvas.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
-    touchMove(e, g);
-    return;
-  }
   for (const b of TOUCH_BUTTONS) {
     if (!hitTouch(g, b)) continue;
     TOUCH.glow[b.id] = 0.12;
@@ -1823,32 +1864,25 @@ function touchDown(e, g) {
     castSpell(b.id, aimInfo());
     return;
   }
-  touchAim(g);
-  G.mouse.down = true;
-  TOUCH.fireId = e.pointerId;
-  try { canvas.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+  // Floating sticks: the lower half of each side starts a stick wherever the finger lands.
+  if (g.y > H * 0.30) {
+    if (g.x < W / 2) {
+      if (!TOUCH.move.id) startStick(TOUCH.move, e, g);
+    } else if (!TOUCH.aim.id) {
+      startStick(TOUCH.aim, e, g);
+    }
+  }
 }
 function touchMove(e, g) {
-  if (TOUCH.joy.id === e.pointerId) {
-    const dx = clamp((g.x - JOY.x) / (JOY.r * 0.8), -1, 1);
-    const dy = clamp((g.y - JOY.y) / (JOY.r * 0.8), -1, 1);
-    TOUCH.joy.dx = dx;
-    TOUCH.joy.dy = dy;
-    TOUCH.joy.kx = JOY.x + dx * JOY.r * 0.62;
-    TOUCH.joy.ky = JOY.y + dy * JOY.r * 0.62;
-    return;
-  }
-  if (TOUCH.fireId === e.pointerId) touchAim(g);
+  if (TOUCH.move.id === e.pointerId) { updateStick(TOUCH.move, g); return; }
+  if (TOUCH.aim.id === e.pointerId) updateStick(TOUCH.aim, g);
 }
 function endTouch(e) {
-  if (TOUCH.joy.id === e.pointerId) {
-    TOUCH.joy.id = null; TOUCH.joy.active = false;
-    TOUCH.joy.dx = 0; TOUCH.joy.dy = 0;
-    TOUCH.joy.kx = JOY.x; TOUCH.joy.ky = JOY.y;
-  }
-  if (TOUCH.fireId === e.pointerId) {
-    TOUCH.fireId = null;
+  if (TOUCH.move.id === e.pointerId) resetStick(TOUCH.move);
+  if (TOUCH.aim.id === e.pointerId) {
+    resetStick(TOUCH.aim);
     G.mouse.down = false;
+    G.mouse.active = false;
   }
 }
 canvas.addEventListener("pointermove", (e) => {
@@ -1925,6 +1959,9 @@ addEventListener("keyup", (e) => { G.keys.delete(e.code); });
 addEventListener("blur", () => {
   G.keys.clear(); resetTouch();
   if (G.mode === "play") G.mode = "pause";
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetTouch();
 });
 
 // ------------------------------------------------------------------ title decorative slime
