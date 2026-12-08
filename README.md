@@ -46,7 +46,10 @@ Con el ratón apuntas; si no lo has movido, el juego apunta solo al enemigo más
 En pantallas táctiles aparecen controles sobre el juego: joystick a la izquierda para moverse, botones de
 salto, dash y los cuatro hechizos a la derecha (con sus enfriamientos), apuntado y disparo tocando la
 arena, y pausa con el botón **II** del centro. Se pueden usar varios dedos a la vez. El botón **⛶**
-activa la pantalla completa cuando el navegador lo permite.
+activa la pantalla completa cuando el navegador lo permite; durante la partida se oculta para no tapar
+salto/dash (aparece en título y pausa). En vertical se muestra **ROTATE YOUR DEVICE** con **PLAY ANYWAY**,
+y al girar la partida se pausa y reanuda sola. El juego respeta las áreas seguras (notch, indicador) y el
+Style Studio abre el juego en la misma pulsación para que el navegador móvil no bloquee la pestaña.
 
 ## Style Studio
 

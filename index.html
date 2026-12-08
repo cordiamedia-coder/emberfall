@@ -22,6 +22,8 @@
     display: grid;
     place-items: center;
     padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+             max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     box-sizing: border-box;
   }
   #game {
@@ -42,7 +44,7 @@
   #tip {
     position: fixed;
     left: 50%;
-    bottom: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
     transform: translateX(-50%);
     font-size: 10px;
     letter-spacing: .12em;
@@ -52,17 +54,49 @@
     white-space: nowrap;
   }
   #fs {
-    position: fixed; right: 10px; bottom: 8px; z-index: 5;
+    position: fixed;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 5;
     display: none; padding: 5px 8px; border-radius: 2px;
     background: rgba(12, 10, 20, .8); border: 1px solid #2b2440;
     color: #7c74a0; font: 12px ui-monospace, monospace; cursor: pointer;
   }
   #fs:hover { color: #f2eeff; border-color: #5b5180; }
-  @media (pointer: coarse) { #fs { display: block; } #stage { padding: 4px; } }
+  body.playing #fs { display: none; }
+  @media (pointer: coarse) {
+    #fs { display: block; }
+    #stage {
+      padding: 4px;
+      padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
+               max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    }
+  }
   /* 4K-class panels (physical pixels, set from JS): fill the screen with no frame. */
-  body.big-screen #stage { padding: 0; }
+  body.big-screen #stage {
+    padding: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
   body.big-screen #game { border: 0; box-shadow: 0 0 140px rgba(124, 72, 236, .14); }
   body.big-screen #tip { display: none; }
+  #rotate {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: none;
+    place-items: center; padding: 24px; text-align: center;
+    background: rgba(5, 4, 9, .94);
+    -webkit-user-select: none; user-select: none;
+  }
+  #rotate.dismissed { display: none !important; }
+  @media (pointer: coarse) and (orientation: portrait) {
+    #rotate:not(.dismissed) { display: grid; }
+  }
+  #rotate .rotate-icon { font-size: 42px; line-height: 1; color: #7ee8fa; }
+  #rotate h2 { margin: 12px 0 6px; font-size: 16px; letter-spacing: .16em; color: #ffd166; }
+  #rotate p { margin: 0 0 18px; font-size: 11px; color: #9a90b8; }
+  #rotate button {
+    background: #19142a; color: #ffd166; border: 1px solid #5b5180;
+    padding: 9px 14px; font: inherit; font-size: 11px; letter-spacing: .08em;
+    cursor: pointer; border-radius: 2px;
+  }
   @media (max-height: 520px) { #tip { display: none; } }
 </style>
 </head>
@@ -71,6 +105,14 @@
   <canvas id="game" width="480" height="270" aria-label="Emberfall, a pixel-art arena survival game"></canvas>
 </main>
 <div id="tip">WASD MOVE · SPACE JUMP · SHIFT DASH · LMB BOLT · 1–4 SPELLS · <a href="studio.html" style="pointer-events:auto;color:#7ee8fa">STYLE STUDIO</a></div>
+<div id="rotate" role="dialog" aria-modal="true" aria-label="Rotate device">
+  <div>
+    <div class="rotate-icon">↻</div>
+    <h2>ROTATE YOUR DEVICE</h2>
+    <p>EMBERFALL is best in landscape.</p>
+    <button id="rotate-ok" type="button">PLAY ANYWAY</button>
+  </div>
+</div>
 <button id="fs" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
 <script type="module" src="./src/main.js"></script>
 </body>

@@ -23,7 +23,8 @@ Controles:
 
   Táctil: joystick izquierdo para mover; botones de salto, dash y los cuatro
   hechizos a la derecha; toca la arena para apuntar y disparar (varios dedos a
-  la vez). Botón II: pausa. Botón ⛶: pantalla completa si el navegador lo permite.
+  la vez). Botón II: pausa. Botón ⛶: pantalla completa si el navegador lo permite
+  (solo en título/pausa). En vertical avisa de girar el móvil o PLAY ANYWAY.
 
 Los dos círculos del suelo son santuarios (una vez por oleada):
   MANA: +50 maná, mantente quieto ~0.55 s.

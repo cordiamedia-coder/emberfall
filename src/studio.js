@@ -587,9 +587,11 @@ function save(play) {
   render();
   toast("Estilo guardado");
   if (play) {
-    // The hash works even when file:// localStorage is isolated.
+    // The hash works even when file:// localStorage is isolated. Keep window.open inside the
+    // click gesture: mobile browsers block it when delayed by a timer.
     const url = "emberfall.html#style=" + encodeURIComponent(exportStyleText(style));
-    setTimeout(() => window.open(url, "_blank"), 150);
+    const win = window.open(url, "_blank");
+    if (!win) window.location.href = url;
   }
 }
 function reset() {

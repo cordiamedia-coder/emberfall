@@ -98,6 +98,13 @@ const TOUCH = {
 
 let viewScale = 3;
 let surfaceReady = false;
+const stage = document.getElementById("stage");
+function stageSize() {
+  const cs = getComputedStyle(stage);
+  const w = stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  const h = stage.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  return { w: Math.max(1, w), h: Math.max(1, h) };
+}
 function resize() {
   const target = desiredWidth();
   if (surfaceReady && target !== W) rebuildSurface(target);
@@ -106,13 +113,14 @@ function resize() {
   const dpr = window.devicePixelRatio || 1;
   const physicalW = innerWidth * dpr, physicalH = innerHeight * dpr;
   const big = physicalW >= 3200 || physicalH >= 3200 || innerWidth / innerHeight >= 2.1;
-  const pad = big ? 0 : TOUCH.enabled ? 8 : 20;
-  const s = Math.min((innerWidth - pad) / W, (innerHeight - pad) / H);
+  // Toggle first: the class changes the stage padding (and therefore the available area).
+  document.body.classList.toggle("big-screen", big);
+  const { w: availW, h: availH } = stageSize();
+  const s = Math.min(availW / W, availH / H);
   // Touch, 4K and ultrawide panels fill the viewport; standard desktops keep integer scaling.
   viewScale = TOUCH.enabled || big ? Math.max(0.6, s) : s >= 1 ? Math.floor(s) : Math.max(0.5, s);
   canvas.style.width = `${Math.round(W * viewScale)}px`;
   canvas.style.height = `${Math.round(H * viewScale)}px`;
-  document.body.classList.toggle("big-screen", big);
 }
 addEventListener("resize", resize);
 resize();
@@ -136,6 +144,9 @@ function onDprChange() {
 }
 watchDpr();
 
+const rotateEl = document.getElementById("rotate");
+let shellPlaying = null;
+let rotatePaused = false;
 const fsBtn = document.getElementById("fs");
 if (fsBtn) {
   if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) fsBtn.remove();
@@ -154,6 +165,10 @@ if (fsBtn) {
     } catch { /* fullscreen refused: keep playing */ }
   });
 }
+document.getElementById("rotate-ok")?.addEventListener("click", () => {
+  rotateEl?.classList.add("dismissed");
+  if (rotatePaused && G.mode === "pause") { rotatePaused = false; G.mode = "play"; }
+});
 const TOUCH_TIP = "STICK MOVE · TAP AIM / FIRE · BUTTONS CAST · <a href=\"studio.html\" style=\"pointer-events:auto;color:#7ee8fa\">STYLE STUDIO</a>";
 function enableTouchUI() {
   if (!TOUCH.enabled) {
@@ -1711,7 +1726,25 @@ function drawTouch(f) {
 }
 
 // ------------------------------------------------------------------ render
+function syncShell() {
+  const playing = G.mode === "play" || G.mode === "dying" || G.mode === "upgrade";
+  if (playing !== shellPlaying) {
+    shellPlaying = playing;
+    document.body.classList.toggle("playing", playing);
+  }
+  if (!TOUCH.enabled || !rotateEl) return;
+  const blocked = innerHeight > innerWidth && !rotateEl.classList.contains("dismissed");
+  if (blocked && G.mode === "play") {
+    G.mode = "pause";
+    resetTouch();
+    rotatePaused = true;
+  } else if (!blocked && rotatePaused) {
+    rotatePaused = false;
+    if (G.mode === "pause") G.mode = "play";
+  }
+}
 function render() {
+  syncShell();
   drawWorld();
   if (G.mode === "title") drawTitle(world);
   if (G.mode === "play" || G.mode === "dying" || G.mode === "upgrade" || G.mode === "pause") {
