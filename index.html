@@ -59,6 +59,12 @@
   }
   #fs:hover { color: #f2eeff; border-color: #5b5180; }
   @media (pointer: coarse) { #fs { display: block; } #stage { padding: 4px; } }
+  /* 4K: 480x270 scales exactly 8x; use the whole panel. */
+  @media (min-width: 3000px) and (min-height: 1600px) {
+    #stage { padding: 0; }
+    #game { border: 0; box-shadow: 0 0 140px rgba(124, 72, 236, .14); }
+    #tip { display: none; }
+  }
   @media (max-height: 520px) { #tip { display: none; } }
 </style>
 </head>

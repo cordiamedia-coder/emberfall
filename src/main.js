@@ -83,7 +83,9 @@ const TOUCH = {
 
 let viewScale = 3;
 function resize() {
-  const pad = TOUCH.enabled ? 8 : 20;
+  // 4K (3840x2160) is exactly 8x; drop the margin there so integer scaling can fill the screen.
+  const wide = innerWidth >= 3000 && innerHeight >= 1600;
+  const pad = wide ? 0 : TOUCH.enabled ? 8 : 20;
   const s = Math.min((innerWidth - pad) / W, (innerHeight - pad) / H);
   // Touch screens get fractional scaling: 1x wastes most of a phone in landscape.
   viewScale = TOUCH.enabled ? Math.max(0.6, s) : s >= 1 ? Math.floor(s) : Math.max(0.5, s);
