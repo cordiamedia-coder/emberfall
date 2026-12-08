@@ -41,6 +41,13 @@ python3 -m http.server 8080
 
 Con el ratón apuntas; si no lo has movido, el juego apunta solo al enemigo más cercano.
 
+### Táctil
+
+En pantallas táctiles aparecen controles sobre el juego: joystick a la izquierda para moverse, botones de
+salto, dash y los cuatro hechizos a la derecha (con sus enfriamientos), apuntado y disparo tocando la
+arena, y pausa con el botón **II** del centro. Se pueden usar varios dedos a la vez. El botón **⛶**
+activa la pantalla completa cuando el navegador lo permite.
+
 ## Style Studio
 
 ![Style Studio](screenshots/studio.png)

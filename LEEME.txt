@@ -9,7 +9,7 @@ Jugar:
 Crear tu propio estilo:
   - Windows: doble clic en ESTUDIO.cmd.
   - O abre dist/studio.html, o pulsa F2 dentro del juego.
-  - Edita personaje, poderes, animaciones, enemigos, oleadas, santuarios y audio.
+  - Edita personaje, poderes, animaciones, enemigos, oleadas, mejoras, santuarios y audio.
   - GUARDAR Y JUGAR aplica el estilo; COPIAR LINK genera un enlace con el estilo
     dentro (funciona incluso desde file://). EXPORTAR/IMPORTAR comparte el JSON.
 
@@ -20,6 +20,10 @@ Controles:
   3: cadena de rayos            4: meteoro
   Esc/P: pausa                  M: silenciar
   F2: Style Studio
+
+  Táctil: joystick izquierdo para mover; botones de salto, dash y los cuatro
+  hechizos a la derecha; toca la arena para apuntar y disparar (varios dedos a
+  la vez). Botón II: pausa. Botón ⛶: pantalla completa si el navegador lo permite.
 
 Los dos círculos del suelo son santuarios (una vez por oleada):
   MANA: +50 maná, mantente quieto ~0.55 s.

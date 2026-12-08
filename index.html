@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EMBERFALL — a pixelfx arena</title>
 <style>
   html, body { height: 100%; margin: 0; }
   body {
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
     background:
       radial-gradient(120% 90% at 50% 34%, #191229 0%, #0b0812 56%, #050409 100%);
     color: #f2eeff;
@@ -22,6 +26,8 @@
   }
   #game {
     display: block;
+    touch-action: none;
+    -webkit-touch-callout: none;
     image-rendering: pixelated;
     image-rendering: crisp-edges;
     background: #07060d;
@@ -45,6 +51,14 @@
     user-select: none;
     white-space: nowrap;
   }
+  #fs {
+    position: fixed; right: 10px; bottom: 8px; z-index: 5;
+    display: none; padding: 5px 8px; border-radius: 2px;
+    background: rgba(12, 10, 20, .8); border: 1px solid #2b2440;
+    color: #7c74a0; font: 12px ui-monospace, monospace; cursor: pointer;
+  }
+  #fs:hover { color: #f2eeff; border-color: #5b5180; }
+  @media (pointer: coarse) { #fs { display: block; } #stage { padding: 4px; } }
   @media (max-height: 520px) { #tip { display: none; } }
 </style>
 </head>
@@ -53,6 +67,7 @@
   <canvas id="game" width="480" height="270" aria-label="Emberfall, a pixel-art arena survival game"></canvas>
 </main>
 <div id="tip">WASD MOVE · SPACE JUMP · SHIFT DASH · LMB BOLT · 1–4 SPELLS · <a href="studio.html" style="pointer-events:auto;color:#7ee8fa">STYLE STUDIO</a></div>
+<button id="fs" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

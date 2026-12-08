@@ -63,15 +63,68 @@ const world = createFrame(W, H);
 const img = ctx.createImageData(W, H);
 const sound = new Sound(STYLE.audio.volume);
 
+// ------------------------------------------------------------------ touch layout
+const JOY = { x: 62, y: 208, r: 40, knob: 15 };
+const PAUSE_BTN = { x: W / 2, y: 13, r: 9 };
+const TOUCH_BUTTONS = [
+  { id: "jump", x: 446, y: 232, r: 22, code: "Space", label: "JUMP", color: C.cyan },
+  { id: "dash", x: 402, y: 238, r: 16, code: "ShiftLeft", label: "DASH", color: C.purple },
+  { id: "fire", x: 404, y: 150, r: 16, spell: true },
+  { id: "frost", x: 446, y: 150, r: 16, spell: true },
+  { id: "chain", x: 404, y: 188, r: 16, spell: true },
+  { id: "meteor", x: 446, y: 188, r: 16, spell: true },
+];
+const TOUCH = {
+  enabled: !!(window.matchMedia && matchMedia("(pointer: coarse)").matches),
+  joy: { id: null, active: false, dx: 0, dy: 0, kx: JOY.x, ky: JOY.y },
+  fireId: null,
+  glow: {},
+};
+
 let viewScale = 3;
 function resize() {
-  const s = Math.min((innerWidth - 20) / W, (innerHeight - 20) / H);
-  viewScale = s >= 1 ? Math.floor(s) : Math.max(0.5, s);
+  const pad = TOUCH.enabled ? 8 : 20;
+  const s = Math.min((innerWidth - pad) / W, (innerHeight - pad) / H);
+  // Touch screens get fractional scaling: 1x wastes most of a phone in landscape.
+  viewScale = TOUCH.enabled ? Math.max(0.6, s) : s >= 1 ? Math.floor(s) : Math.max(0.5, s);
   canvas.style.width = `${Math.round(W * viewScale)}px`;
   canvas.style.height = `${Math.round(H * viewScale)}px`;
 }
 addEventListener("resize", resize);
 resize();
+addEventListener("orientationchange", resize);
+
+const fsBtn = document.getElementById("fs");
+if (fsBtn) {
+  if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) fsBtn.remove();
+  else fsBtn.addEventListener("click", () => {
+    const doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc);
+      return;
+    }
+    const el = doc.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    try {
+      Promise.resolve(req?.call(el))
+        .then(() => screen.orientation?.lock?.("landscape"))
+        .catch(() => { /* orientation lock is optional */ });
+    } catch { /* fullscreen refused: keep playing */ }
+  });
+}
+const TOUCH_TIP = "STICK MOVE · TAP AIM / FIRE · BUTTONS CAST · <a href=\"studio.html\" style=\"pointer-events:auto;color:#7ee8fa\">STYLE STUDIO</a>";
+function enableTouchUI() {
+  if (!TOUCH.enabled) {
+    TOUCH.enabled = true;
+    resize();
+  }
+  const tip = document.getElementById("tip");
+  if (tip && !tip.dataset.touch) {
+    tip.dataset.touch = "1";
+    tip.innerHTML = TOUCH_TIP;
+  }
+}
+if (TOUCH.enabled) enableTouchUI();
 
 // ------------------------------------------------------------------ background
 function makeBackground() {
@@ -882,6 +935,7 @@ function updatePlayer(dt) {
   p.aim = aim;
   if (G.mouse.active) p.facing = aim.dx < 0 ? -1 : 1;
   else if (Math.abs(p.vx) > 4) p.facing = p.vx < 0 ? -1 : 1;
+  const touchDir = TOUCH.joy.active && Math.abs(TOUCH.joy.dx) > 0.3 ? Math.sign(TOUCH.joy.dx) : 0;
 
   // jump / dash
   if (G.pressed.has("Space")) {
@@ -894,7 +948,7 @@ function updatePlayer(dt) {
     }
   }
   if ((G.pressed.has("ShiftLeft") || G.pressed.has("ShiftRight")) && p.dashCdT <= 0) {
-    const dir = (G.keys.has("KeyA") || G.keys.has("ArrowLeft")) ? -1 : (G.keys.has("KeyD") || G.keys.has("ArrowRight")) ? 1 : p.facing;
+    const dir = (G.keys.has("KeyA") || G.keys.has("ArrowLeft")) ? -1 : (G.keys.has("KeyD") || G.keys.has("ArrowRight")) ? 1 : touchDir || p.facing;
     p.dashT = 0.16; p.dashDir = dir; p.dashCdT = p.dashCd; p.invuln = Math.max(p.invuln, 0.28); p.ghostT = 0;
     eventFx("dashOut", p.x, p.y, { seed: rnd(1, 9) }, { cut: 0.3 });
     p.afterimages.push({ x: p.x, y: p.y, pose: p.pose, age: 0 });
@@ -916,7 +970,7 @@ function updatePlayer(dt) {
   } else {
     const left = G.keys.has("KeyA") || G.keys.has("ArrowLeft");
     const right = G.keys.has("KeyD") || G.keys.has("ArrowRight");
-    const ax = (right ? 1 : 0) - (left ? 1 : 0);
+    const ax = clamp((right ? 1 : 0) - (left ? 1 : 0) + touchDir, -1, 1);
     p.vx = ax * p.speed;
     if (ax) p.walkPhase += dt * 9;
   }
@@ -1150,6 +1204,10 @@ function updatePlay(dt) {
 function update(dt) {
   const raw = Math.min(dt, 0.05);
   G.time += raw;
+  for (const k in TOUCH.glow) {
+    TOUCH.glow[k] -= raw;
+    if (TOUCH.glow[k] <= 0) delete TOUCH.glow[k];
+  }
   G.shake *= Math.exp(-raw * 7);
   G.flash *= Math.exp(-raw * 8);
   if (G.banner) {
@@ -1326,12 +1384,12 @@ const ICONS = {
   bolt: { rows: ["...c.", "..cc.", "..c..", ".cc..", ".c..."], pal: { c: C.purple } },
   meteor: { rows: [".oo..", "ohho.", "ohhho", ".ooo.", "..o.."], pal: { o: C.ember, h: C.gold } },
 };
-function drawIcon(f, kind, x, y) {
+function drawIcon(f, kind, x, y, s = 1) {
   const ic = ICONS[kind];
   if (!ic) return;
   ic.rows.forEach((row, ry) => [...row].forEach((ch, rx) => {
     const c = ic.pal[ch];
-    if (c) rectA(f, x + rx, y + ry, 1, 1, c, 1);
+    if (c) rectA(f, x + rx * s, y + ry * s, s, s, c, 1);
   }));
 }
 function drawHUD(f) {
@@ -1433,13 +1491,13 @@ function drawTitle(f) {
   diamond(f, cx - 98, 96, C.gold, 2); diamond(f, cx + 98, 96, C.gold, 2);
 
   panel(f, 74, 130, W - 148, 54, { a: 0.72 });
-  text(f, "WASD / ARROWS  MOVE     SPACE  JUMP", cx, 140, C.text, { align: "center" });
-  text(f, "SHIFT  DASH     LMB / J  ARCANE BOLT", cx, 150, C.text, { align: "center" });
-  text(f, "1 FIREBALL   2 FROST NOVA   3 CHAIN   4 METEOR", cx, 160, C.muted, { align: "center" });
-  text(f, "ESC PAUSE     M MUTE", cx, 172, C.muted, { align: "center" });
+  const help = TOUCH.enabled
+    ? ["STICK  MOVE     TAP  AIM / FIRE", "JUMP AND DASH BUTTONS", "SPELL BUTTONS 1–4", "II PAUSE"]
+    : ["WASD / ARROWS  MOVE     SPACE  JUMP", "SHIFT  DASH     LMB / J  ARCANE BOLT", "1 FIREBALL   2 FROST NOVA   3 CHAIN   4 METEOR", "ESC PAUSE     M MUTE"];
+  help.forEach((ln, i) => text(f, ln, cx, 140 + i * 10, i < 2 ? C.text : C.muted, { align: "center" }));
 
   const blink = Math.sin(G.time * 4) > -0.25;
-  if (blink) text(f, "PRESS ENTER TO DESCEND", cx, 190, C.gold, { font: FONT_BIG, scale: 2, align: "center", outline: INK });
+  if (blink) text(f, TOUCH.enabled ? "TAP TO DESCEND" : "PRESS ENTER TO DESCEND", cx, 190, C.gold, { font: FONT_BIG, scale: 2, align: "center", outline: INK });
   text(f, `BEST ${G.high}`, cx, 212, C.muted, { align: "center", outline: INK });
   text(f, "F2 STYLE STUDIO", 8, H - 8, C.cyan, { outline: INK });
   text(f, "VISUALS: PIXELFX (MIT)", W - 8, H - 8, hex("#5d5478"), { align: "right" });
@@ -1485,7 +1543,7 @@ function drawPause(f) {
     "SHIFT ............ DASH (INVINCIBLE)",
     "LMB / J .......... ARCANE BOLT",
     "1 2 3 4 .......... CAST SPELLS",
-    "ESC / P .......... RESUME",
+    "ESC / P / II ..... RESUME",
     "M ................ MUTE",
     "F2 ............... STYLE STUDIO",
   ];
@@ -1546,6 +1604,42 @@ function drawVignette(f) {
   }
 }
 
+// ------------------------------------------------------------------ touch overlay
+function drawTouch(f) {
+  if (!TOUCH.enabled) return;
+  if (G.mode !== "play" && G.mode !== "dying" && G.mode !== "pause") return;
+  const pl = painterFor(f);
+  pl.place(0, 0);
+
+  const paused = G.mode === "pause";
+  pl.ellipse(PAUSE_BTN.x, PAUSE_BTN.y, PAUSE_BTN.r + 3, PAUSE_BTN.r + 3, C.panel, 0.65);
+  text(f, paused ? ">" : "II", PAUSE_BTN.x, PAUSE_BTN.y - 3, paused ? C.gold : C.muted, { align: "center", outline: INK });
+  if (paused) return;
+
+  // movement stick
+  pl.ellipse(JOY.x, JOY.y, JOY.r, JOY.r, C.panel, 0.3);
+  pl.ellipse(JOY.x, JOY.y, JOY.r - 7, JOY.r - 7, C.edge, 0.22);
+  pl.ellipse(TOUCH.joy.kx, TOUCH.joy.ky, JOY.knob, JOY.knob, C.cyan, TOUCH.joy.active ? 0.62 : 0.3);
+  pl.ellipse(TOUCH.joy.kx, TOUCH.joy.ky, JOY.knob - 5, JOY.knob - 5, C.ink, 0.55);
+
+  // jump, dash and the four spells
+  for (const b of TOUCH_BUTTONS) {
+    const spell = b.spell ? SPELLS.find((s) => s.id === b.id) : null;
+    const cd = spell ? (G.player?.cds[spell.id] ?? 0) : 0;
+    const ready = !spell || (cd <= 0 && G.player && G.player.mana >= spell.mana);
+    const glow = TOUCH.glow[b.id] ?? 0;
+    pl.ellipse(b.x, b.y, b.r, b.r, C.panel, 0.55);
+    pl.ellipse(b.x, b.y, b.r - 2, b.r - 2, ready ? (spell ? hex(spell.color) : b.color) : C.edge, glow > 0 ? 0.6 : 0.24);
+    if (spell) {
+      drawIcon(f, spell.icon, b.x - 5, b.y - 5, 2);
+      if (cd > 0) text(f, cd.toFixed(1), b.x, b.y - 4, C.white, { align: "center", outline: INK });
+      else text(f, spell.key, b.x + b.r - 7, b.y - b.r + 4, C.muted, { align: "center" });
+    } else {
+      text(f, b.label, b.x, b.y - 4, b.color, { align: "center", outline: INK });
+    }
+  }
+}
+
 // ------------------------------------------------------------------ render
 function render() {
   drawWorld();
@@ -1558,6 +1652,7 @@ function render() {
   if (G.mode === "pause") drawPause(world);
   if (G.mode === "gameover") drawGameOver(world);
   if (G.mode === "victory") drawVictory(world);
+  if (TOUCH.enabled) drawTouch(world);
   drawVignette(world);
 
   canvas.style.cursor = (G.mode === "play" && G.mouse.active && !G.player?.dead) ? "none" : "default";
@@ -1578,8 +1673,84 @@ function toGame(e) {
   const r = canvas.getBoundingClientRect();
   return { x: clamp(((e.clientX - r.left) / r.width) * W, 0, W), y: clamp(((e.clientY - r.top) / r.height) * H, 0, H) };
 }
+function hitTouch(g, c, pad = 8) {
+  return dist(g.x, g.y, c.x, c.y) <= c.r + pad;
+}
+function touchAim(g) {
+  G.mouse.x = g.x; G.mouse.y = g.y;
+  G.mouse.active = true;
+  G.mouse.lastMove = G.time;
+}
+function resetTouch() {
+  TOUCH.joy.id = null; TOUCH.joy.active = false;
+  TOUCH.joy.dx = 0; TOUCH.joy.dy = 0;
+  TOUCH.joy.kx = JOY.x; TOUCH.joy.ky = JOY.y;
+  TOUCH.fireId = null;
+  G.mouse.down = false;
+}
+function touchDown(e, g) {
+  if (G.mode === "title") { sound.play("click"); newGame(); return; }
+  if (G.mode === "gameover" || G.mode === "victory") { sound.play("click"); newGame(); return; }
+  if (G.mode === "upgrade") {
+    for (const r of G.updateRects ?? []) if (g.x >= r.x && g.x < r.x + r.w && g.y >= r.y && g.y < r.y + r.h) { chooseUpgrade(r.i); return; }
+    return;
+  }
+  if (G.mode === "pause") {
+    if (hitTouch(g, PAUSE_BTN, 10)) { G.mode = "play"; sound.play("click"); }
+    return;
+  }
+  if (G.mode !== "play") return;
+  if (hitTouch(g, PAUSE_BTN, 10)) {
+    G.mode = "pause";
+    resetTouch();
+    sound.play("click");
+    return;
+  }
+  if (!TOUCH.joy.id && hitTouch(g, JOY, 12)) {
+    TOUCH.joy.id = e.pointerId;
+    TOUCH.joy.active = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+    touchMove(e, g);
+    return;
+  }
+  for (const b of TOUCH_BUTTONS) {
+    if (!hitTouch(g, b)) continue;
+    TOUCH.glow[b.id] = 0.12;
+    if (b.code) { G.pressed.add(b.code); return; }
+    castSpell(b.id, aimInfo());
+    return;
+  }
+  touchAim(g);
+  G.mouse.down = true;
+  TOUCH.fireId = e.pointerId;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+}
+function touchMove(e, g) {
+  if (TOUCH.joy.id === e.pointerId) {
+    const dx = clamp((g.x - JOY.x) / (JOY.r * 0.8), -1, 1);
+    const dy = clamp((g.y - JOY.y) / (JOY.r * 0.8), -1, 1);
+    TOUCH.joy.dx = dx;
+    TOUCH.joy.dy = dy;
+    TOUCH.joy.kx = JOY.x + dx * JOY.r * 0.62;
+    TOUCH.joy.ky = JOY.y + dy * JOY.r * 0.62;
+    return;
+  }
+  if (TOUCH.fireId === e.pointerId) touchAim(g);
+}
+function endTouch(e) {
+  if (TOUCH.joy.id === e.pointerId) {
+    TOUCH.joy.id = null; TOUCH.joy.active = false;
+    TOUCH.joy.dx = 0; TOUCH.joy.dy = 0;
+    TOUCH.joy.kx = JOY.x; TOUCH.joy.ky = JOY.y;
+  }
+  if (TOUCH.fireId === e.pointerId) {
+    TOUCH.fireId = null;
+    G.mouse.down = false;
+  }
+}
 canvas.addEventListener("pointermove", (e) => {
   const g = toGame(e);
+  if (e.pointerType === "touch") { touchMove(e, g); return; }
   G.mouse.x = g.x; G.mouse.y = g.y;
   G.mouse.active = true;
   G.mouse.lastMove = G.time;
@@ -1590,6 +1761,12 @@ canvas.addEventListener("pointermove", (e) => {
 });
 canvas.addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  if (e.pointerType === "touch") {
+    enableTouchUI();
+    sound.init();
+    touchDown(e, toGame(e));
+    return;
+  }
   sound.init();
   const g = toGame(e);
   G.mouse.x = g.x; G.mouse.y = g.y; G.mouse.active = true; G.mouse.lastMove = G.time;
@@ -1601,7 +1778,14 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (G.mode === "play") G.mouse.down = true;
 });
-addEventListener("pointerup", () => { G.mouse.down = false; });
+addEventListener("pointerup", (e) => {
+  if (e.pointerType === "touch") endTouch(e);
+  else G.mouse.down = false;
+});
+addEventListener("pointercancel", (e) => {
+  if (e.pointerType === "touch") endTouch(e);
+  else G.mouse.down = false;
+});
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 addEventListener("keydown", (e) => {
@@ -1631,12 +1815,12 @@ addEventListener("keydown", (e) => {
     if (code === "Digit3") chooseUpgrade(2);
     return;
   }
-  if (G.mode === "play" && (code === "Escape" || code === "KeyP") && !e.repeat) { G.mode = "pause"; G.mouse.down = false; return; }
+  if (G.mode === "play" && (code === "Escape" || code === "KeyP") && !e.repeat) { G.mode = "pause"; resetTouch(); return; }
   if (G.mode === "pause" && (code === "Escape" || code === "KeyP") && !e.repeat) { G.mode = "play"; return; }
 });
 addEventListener("keyup", (e) => { G.keys.delete(e.code); });
 addEventListener("blur", () => {
-  G.keys.clear(); G.mouse.down = false;
+  G.keys.clear(); resetTouch();
   if (G.mode === "play") G.mode = "pause";
 });
 
