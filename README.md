@@ -100,9 +100,9 @@ pixel art que no exista en el catálogo.
 - HUD pixel-perfect, barras de vida/maná, enfriamientos, contador de enemigos, combo, jefe y puntuación.
 - Pantallas de título, pausa, mejora, derrota y victoria; récord persistente en `localStorage`.
 - **Audio 100 % procedural** (Web Audio): efectos y un loop oscuro en La menor, sin samples.
-- Renderizado a 480×270 escalado con enteros y `image-rendering: pixelated`; en 4K ocupa la pantalla
-  completa a 8× y en ultrapanorámicos (21:9) llena la altura. El juego es 16:9, así que en 21:9/32:9
-  quedan barras laterales. El Style Studio adapta su rejilla a 1440p y 4K.
+- Renderizado a 480×270 (hasta 720×270 en ultrapanorámico) escalado con enteros y
+  `image-rendering: pixelated`; en 4K ocupa la pantalla completa a 8× y en 21:9 la arena se ensancha
+  hasta llenar la pantalla sin deformar. El Style Studio adapta su rejilla a 1440p y 4K.
 - Screen shake, hit-stop, flashes, números de daño, rastro de dash y fondo con luna, colinas y ruinas.
 - Dos santuarios en el suelo, una vez por oleada: **MANA** (+50) y **HEAL** (+30).
 - Un juego autónomo y un editor autónomo; sin frameworks ni assets.

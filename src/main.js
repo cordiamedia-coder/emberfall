@@ -25,7 +25,13 @@ const EVENT = Object.fromEntries(
 );
 
 // ------------------------------------------------------------------ constants
-const W = 480, H = 270, GY = 228;
+const H = 270, GY = 228;
+let W = 480;
+// Widen the arena with the display (up to 1.5x) so 21:9 fills the screen without stretching.
+function desiredWidth() {
+  return clamp(Math.round(H * (innerWidth / innerHeight)), 480, 720);
+}
+W = desiredWidth();
 const INK = hex("#08070f");
 const C = {
   ink: INK, deep: hex("#121020"), panel: hex("#171328"), panel2: hex("#0e0c18"),
@@ -38,9 +44,13 @@ const FONT_MINI = "mini", FONT_BIG = "big";
 
 // The two floor sigils are shrines: stand still on one once per wave.
 const SHRINES = [
-  { id: "mana", x: 118, label: "MANA", hint: "STAND STILL", color: C.cyan, ...STYLE.shrines.mana },
-  { id: "heal", x: 362, label: "HEAL", hint: "STAND STILL", color: C.green, ...STYLE.shrines.heal },
+  { id: "mana", x: Math.round(W * 0.246), label: "MANA", hint: "STAND STILL", color: C.cyan, ...STYLE.shrines.mana },
+  { id: "heal", x: Math.round(W * 0.754), label: "HEAL", hint: "STAND STILL", color: C.green, ...STYLE.shrines.heal },
 ].filter((s) => s.enabled);
+function placeShrines() {
+  for (const s of SHRINES) s.x = Math.round(W * (s.id === "mana" ? 0.246 : 0.754));
+}
+placeShrines();
 
 const rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -59,21 +69,26 @@ const ctx = canvas.getContext("2d", { alpha: false });
 canvas.width = W;
 canvas.height = H;
 
-const world = createFrame(W, H);
-const img = ctx.createImageData(W, H);
+let world = createFrame(W, H);
+let img = ctx.createImageData(W, H);
 const sound = new Sound(STYLE.audio.volume);
 
 // ------------------------------------------------------------------ touch layout
 const JOY = { x: 62, y: 208, r: 40, knob: 15 };
 const PAUSE_BTN = { x: W / 2, y: 13, r: 9 };
 const TOUCH_BUTTONS = [
-  { id: "jump", x: 446, y: 232, r: 22, code: "Space", label: "JUMP", color: C.cyan },
-  { id: "dash", x: 402, y: 238, r: 16, code: "ShiftLeft", label: "DASH", color: C.purple },
-  { id: "fire", x: 404, y: 150, r: 16, spell: true },
-  { id: "frost", x: 446, y: 150, r: 16, spell: true },
-  { id: "chain", x: 404, y: 188, r: 16, spell: true },
-  { id: "meteor", x: 446, y: 188, r: 16, spell: true },
+  { id: "jump", x: 0, dx: 34, y: 232, r: 22, code: "Space", label: "JUMP", color: C.cyan },
+  { id: "dash", x: 0, dx: 78, y: 238, r: 16, code: "ShiftLeft", label: "DASH", color: C.purple },
+  { id: "fire", x: 0, dx: 76, y: 150, r: 16, spell: true },
+  { id: "frost", x: 0, dx: 34, y: 150, r: 16, spell: true },
+  { id: "chain", x: 0, dx: 76, y: 188, r: 16, spell: true },
+  { id: "meteor", x: 0, dx: 34, y: 188, r: 16, spell: true },
 ];
+function placeTouchControls() {
+  for (const b of TOUCH_BUTTONS) b.x = W - b.dx;
+  PAUSE_BTN.x = Math.round(W / 2);
+}
+placeTouchControls();
 const TOUCH = {
   enabled: !!(window.matchMedia && matchMedia("(pointer: coarse)").matches),
   joy: { id: null, active: false, dx: 0, dy: 0, kx: JOY.x, ky: JOY.y },
@@ -82,9 +97,12 @@ const TOUCH = {
 };
 
 let viewScale = 3;
+let surfaceReady = false;
 function resize() {
+  const target = desiredWidth();
+  if (surfaceReady && target !== W) rebuildSurface(target);
   // Big screens are detected in physical pixels: at 150-250% Windows scaling a 4K panel has a
-  // CSS viewport smaller than 3840, but 480x270 still maps to exactly 8 device px.
+  // CSS viewport smaller than 3840, but the arena still maps to integer device pixels.
   const dpr = window.devicePixelRatio || 1;
   const physicalW = innerWidth * dpr, physicalH = innerHeight * dpr;
   const big = physicalW >= 3200 || physicalH >= 3200 || innerWidth / innerHeight >= 2.1;
@@ -160,7 +178,7 @@ function makeBackground() {
   const skyAt = (x, y) => bg[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)];
 
   // moon with a soft halo and craters
-  const mx = 392, my = 49;
+  const mx = W - 88, my = 49;
   for (let y = -30; y <= 30; y++)
     for (let x = -30; x <= 30; x++) {
       const d = Math.hypot(x, y);
@@ -211,7 +229,23 @@ function makeBackground() {
   }
   return bg;
 }
-const bgBuf = makeBackground();
+let bgBuf = makeBackground();
+surfaceReady = true;
+function rebuildSurface(newW) {
+  W = newW;
+  canvas.width = W;
+  canvas.height = H;
+  world = createFrame(W, H);
+  img = ctx.createImageData(W, H);
+  bgBuf = makeBackground();
+  placeShrines();
+  placeTouchControls();
+  setupAmbient();
+  const p = G.player;
+  if (p) p.x = clamp(p.x, 20, W - 20);
+  G.mouse.x = clamp(G.mouse.x, 0, W);
+  for (const e of G.enemies) e.x = clamp(e.x, -60, W + 60);
+}
 
 // ------------------------------------------------------------------ pixel helpers
 function rectA(f, x, y, w, h, c, a = 1) {
@@ -362,8 +396,10 @@ function setupAmbient() {
   AMBIENT.length = 0;
   AMBIENT.push({ inst: createFx(FX.brazier, { x: 26, y: GY + 8, seed: 3 }) });
   AMBIENT.push({ inst: createFx(FX.brazier, { x: W - 26, y: GY + 8, seed: 8 }) });
-  if (STYLE.shrines.mana.enabled) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 118, y: GY + 1, seed: 2, palette: PAL.arcane, light: 0.6 }) });
-  if (STYLE.shrines.heal.enabled) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: 362, y: GY + 1, seed: 6, palette: PAL.ice, light: 0.6 }) });
+  const mana = SHRINES.find((s) => s.id === "mana");
+  const heal = SHRINES.find((s) => s.id === "heal");
+  if (STYLE.shrines.mana.enabled && mana) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: mana.x, y: GY + 1, seed: 2, palette: PAL.arcane, light: 0.6 }) });
+  if (STYLE.shrines.heal.enabled && heal) AMBIENT.push({ inst: createFx(FX.runeCircle, { x: heal.x, y: GY + 1, seed: 6, palette: PAL.ice, light: 0.6 }) });
 }
 setupAmbient();
 function updateAmbient(dt) {
@@ -610,7 +646,7 @@ function updateEnemy(e, dt) {
     if (e.aura) e.aura.update(dt * (e.freeze > 0 ? 0.3 : 1));
     const phase2 = e.hp < e.maxHp * 0.5;
     e.y = 122 + Math.sin(e.t * 1.1) * 12;
-    const wantX = p ? clamp(p.x + (e.x > p.x ? 110 : -110), 120, 360) : 240;
+    const wantX = p ? clamp(p.x + (e.x > p.x ? 110 : -110), W * 0.25, W * 0.75) : W / 2;
     e.x += clamp(wantX - e.x, -e.def.speed * dt * 2, e.def.speed * dt * 2);
     e.scaled.update(dt * (e.freeze > 0 ? 0.25 : 1));
     if (p && !p.dead && !G.bossDown) {
@@ -1377,8 +1413,10 @@ function drawWorld() {
   drawWarnings(world);
   const idleFrame = ((Math.floor(G.time * 2.4) % 2) + 2) % 2;
   if (G.mode === "title") {
-    drawShadow(world, 92, GY, 13, 0.6);
-    drawHero(world, 92, GY, false, POSES.idle[idleFrame], 1);
+    const hx = Math.round(W * 0.192);
+    drawShadow(world, hx, GY, 13, 0.6);
+    drawHero(world, hx, GY, false, POSES.idle[idleFrame], 1);
+    titleSlime.options.x = Math.round(W * 0.85);
     titleSlime.draw(world, "back");
     titleSlime.draw(world, "front");
   } else {
@@ -1849,7 +1887,7 @@ addEventListener("blur", () => {
 });
 
 // ------------------------------------------------------------------ title decorative slime
-const titleSlime = createFx(FX.slime, { x: 408, y: GY, seed: 4 });
+const titleSlime = createFx(FX.slime, { x: Math.round(W * 0.85), y: GY, seed: 4 });
 
 // ------------------------------------------------------------------ loop
 let last = performance.now();
