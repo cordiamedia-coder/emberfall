@@ -83,18 +83,40 @@ const TOUCH = {
 
 let viewScale = 3;
 function resize() {
-  // 4K (3840x2160) is exactly 8x; drop the margin there so integer scaling can fill the screen.
-  const wide = innerWidth >= 3000 && innerHeight >= 1600;
-  const pad = wide ? 0 : TOUCH.enabled ? 8 : 20;
+  // Big screens are detected in physical pixels: at 150-250% Windows scaling a 4K panel has a
+  // CSS viewport smaller than 3840, but 480x270 still maps to exactly 8 device px.
+  const dpr = window.devicePixelRatio || 1;
+  const physicalW = innerWidth * dpr, physicalH = innerHeight * dpr;
+  const big = physicalW >= 3200 || physicalH >= 3200 || innerWidth / innerHeight >= 2.1;
+  const pad = big ? 0 : TOUCH.enabled ? 8 : 20;
   const s = Math.min((innerWidth - pad) / W, (innerHeight - pad) / H);
-  // Touch screens get fractional scaling: 1x wastes most of a phone in landscape.
-  viewScale = TOUCH.enabled ? Math.max(0.6, s) : s >= 1 ? Math.floor(s) : Math.max(0.5, s);
+  // Touch, 4K and ultrawide panels fill the viewport; standard desktops keep integer scaling.
+  viewScale = TOUCH.enabled || big ? Math.max(0.6, s) : s >= 1 ? Math.floor(s) : Math.max(0.5, s);
   canvas.style.width = `${Math.round(W * viewScale)}px`;
   canvas.style.height = `${Math.round(H * viewScale)}px`;
+  document.body.classList.toggle("big-screen", big);
 }
 addEventListener("resize", resize);
 resize();
 addEventListener("orientationchange", resize);
+
+// Moving between monitors or browser zoom can change devicePixelRatio without a window resize.
+let dprQuery = null;
+function watchDpr() {
+  const dpr = window.devicePixelRatio || 1;
+  if (dprQuery) {
+    if (dprQuery.removeEventListener) dprQuery.removeEventListener("change", onDprChange);
+    else dprQuery.removeListener?.(onDprChange);
+  }
+  dprQuery = matchMedia(`(resolution: ${dpr}dppx)`);
+  if (dprQuery.addEventListener) dprQuery.addEventListener("change", onDprChange);
+  else dprQuery.addListener?.(onDprChange);
+}
+function onDprChange() {
+  resize();
+  watchDpr();
+}
+watchDpr();
 
 const fsBtn = document.getElementById("fs");
 if (fsBtn) {
@@ -1831,9 +1853,17 @@ const titleSlime = createFx(FX.slime, { x: 408, y: GY, seed: 4 });
 
 // ------------------------------------------------------------------ loop
 let last = performance.now();
+let dprSeen = window.devicePixelRatio || 1;
+let dprCheck = 0;
 function frame(now) {
   // Schedule first: an exception in update/render must not stop the loop for good.
   requestAnimationFrame(frame);
+  // Some browsers change DPR (zoom, moving monitors) without firing resize or resolution MQ.
+  if ((++dprCheck & 31) === 0 && (window.devicePixelRatio || 1) !== dprSeen) {
+    dprSeen = window.devicePixelRatio || 1;
+    resize();
+    watchDpr();
+  }
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (G.mode === "title") titleSlime.update(dt);
